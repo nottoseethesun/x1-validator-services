@@ -12,13 +12,19 @@ x1-validator-private-rpc makes the rpc private, so that only programs on the val
 
 Your use of this tool, including all of its scripts and features, constitutes your agreement that you have read and understood the [Disclaimer](#disclaimer).
 
-### How It Works
+### How to Use this README
 
-The tool's `apply` command sets everything up, in stages, asking before each one that changes something. Its other commands manage the api keys, keep the rpc private, turn private rpc off and on, and take back what `apply` changed:
+While `x1-private-validator-rpc` is a powerful tool that can accomodate various set-ups and that takes security seriously, *setting it up on a vanilla X1 validator machine is straightforward*.  Just follow the steps that aren't qualified by the text as "Optional", and you'll be suprised at the pleasant experience.
+
+For less-vanilla, more detailed, or varying scenarios, information and command examples are supplied.  That's what makes up the bulk of this README.  Most users won't need it.
+
+### Optional Detail on How It Works
+
+`x1-private-validator-rpc`'s ("the tool's") `apply` command sets everything up, in stages, asking before each one that changes something. Its other commands manage the api keys, keep the rpc private, turn private rpc off and on, and take back what `apply` changed:
 
 - `apply` adds `--private-rpc`, a flag built into the validator's software, to `x1console`'s start script, the file `x1console` starts the validator with. From the validator's next start, the flag makes the rpc listen on 127.0.0.1 alone, and the validator no longer advertises it. `x1console`'s scripts query the rpc on 127.0.0.1, with no key, and so does `x1-pinger`, the ping service `x1console` can start. So both still reach the rpc. The tool never restarts the validator: you choose when, as [Restart the Validator](#restart-the-validator) shows.
 - `apply` also puts `nginx`, from nginx.org, in front of the rpc, on the validator's public address and port 443 alone. `nginx` forwards only requests whose path starts with one of the keys, and refuses every other one with a 403 before it reaches the validator. Keyed requests beyond a rate limit you can set, which all keys share, get 429 Too Many Requests. A request body over 10 KB gets 413 Request Entity Too Large. `nginx` runs two of nginx.org's modules: njs, which hashes each request's key, and ACME, which gets and renews the certificate from Let's Encrypt. Before Let's Encrypt issues a certificate, it checks that the keyed url's hostname is yours, usually through port 80. The ACME module has it check through port 443 instead, so port 80 stays closed.
-- Each client gets api keys of its own. `apply` makes the first key. After that, `add-api-key` makes more, such as for a new client, and `remove-api-key` removes one, such as a key that leaked, so that `nginx` refuses it. The tool stores only a hash of each key, never the key itself, and a hash can't be turned back into its key. So the tool can show you a key only once, when it makes the key. It writes each hash to the api keys' file, with the key's record: the time the key was made, and the client's email, if you give one. A password you choose during `apply`, the x1-validator-services password, encrypts the records, but not the hashes. From that file, the tool writes `nginx`'s list of the hashes, which `nginx` checks each request against. [Api Key Security](#api-key-security) explains why `nginx` can check keys by their hashes alone, with no password.
+- Each client gets api keys of its own. `apply` makes the first key. After that, `add-api-key` makes more, such as for a new client, and `remove-api-key` removes one, such as a key that leaked, so that `nginx` refuses it. The tool stores only a hash of each key, never the key itself, and a hash can't be turned back into its key. So the tool can show you a key only once, when it makes the key. It writes each hash to the api keys' file, with the key's record: the time the key was made, and the client's email, if you give one. A password you choose during `apply`, the x1-validator-services password, encrypts the records, but not the hashes. From that file, the tool writes `nginx`'s list of the hashes, which `nginx` checks each request against. The [Security](#security) section explains why `nginx` can check keys by their hashes alone, with no password.
 - An `x1console` update, from its menu entry Update X1 Console, takes `--private-rpc` back out of the start script, and the command `ensure` puts it back. When the update's `git pull` brings new commits, `git` runs the tool's `git` hook, which `apply` installs in `x1console`'s folder, and the hook runs `ensure`. For an update that brings none, `apply` also offers a `cron` job that runs `ensure` every minute. [After an `x1console` Update](#after-an-x1console-update) explains both, and how soon the flag is back. `ensure` also alerts you on Telegram when the rpc turns public, the flag can't go back, `nginx` is down, or the certificate needs attention.
 - While `nginx`'s list of the keys' hashes is empty, as after `remove-api-key` removes the last key, `nginx` refuses every request. The key count check, the command `ensure-there-is-at-least-one-rpc-api-key`, alerts you then. A second `cron` job, which `apply` offers with the first, runs it every two hours, as shipped in the tool's settings.
 - To make the rpc public again without uninstalling the tool, `turn-off-private-rpc` makes it public from the validator's next start, and leaves everything else in place. `turn-on-private-rpc` makes it private again.
@@ -32,7 +38,7 @@ Two standalone tools come with x1-validator-private-rpc: programs of their own, 
 
 - [Overview](#overview)
   - [What the Tool Is For](#what-the-tool-is-for)
-  - [How It Works](#how-it-works)
+  - [How It Works](#optional-detail-on-how-it-works)
   - [The Standalone Tools](#the-standalone-tools)
 - [Disclaimer](#disclaimer)
 - [Prerequisites](#prerequisites)
@@ -54,7 +60,7 @@ Two standalone tools come with x1-validator-private-rpc: programs of their own, 
 - [Configure](#configure)
 - [Update](#update)
 - [Uninstall](#uninstall)
-- [Api Key Security](#api-key-security)
+- [Security](#security)
 - [Test](#test)
 - [Development](#development)
 
@@ -72,46 +78,75 @@ Both hold unless the law requires otherwise, as it can for deliberate and grossl
 
 This software could, although its authors have made all best efforts to the contrary, cause your validator to exhibit degraded performance or even stop working.
 
-Each run that can change the system shows this disclaimer before it does anything, except a run of `ensure`. `cron` and the tool's `git` hook run `ensure` with nobody at the terminal to answer, and `ensure` skips the disclaimer when you run it yourself too. Runs that change nothing don't show the disclaimer either: the dry runs, and the commands that only check or print. `whiptail` draws the disclaimer in a dialog that takes over the terminal, like the dialogs some packages show as they install. The run goes on only once you choose Affirm, which affirms "I have read and understood the above Disclaimer." Decline, or Esc, stops it with nothing changed, and Ctrl-C does nothing in the dialog. Decline has the focus at first. The left and right arrows move between the two buttons, and Enter chooses the one that has the focus. To scroll the text, press Tab to move to it, then use the up and down arrows, or PgUp and PgDn.
+Each run that can change the system shows this disclaimer before it does anything, except a run of `ensure`. `cron` and the tool's `git` hook run `ensure` with nobody at the terminal to answer, and `ensure` skips the disclaimer when you run it yourself too. Runs that change nothing don't show the disclaimer either: the dry runs, and the commands that only check or print. A Terminal utility named `whiptail` draws the disclaimer in a dialog that takes over the Terminal, like the dialogs some packages show as they install. The run goes on only once you choose Affirm, which affirms "I have read and understood the above Disclaimer." Decline, or Esc, stops it with nothing changed, and Ctrl-C does nothing in the dialog. Decline has the focus at first. The left and right arrows move between the two buttons, and Enter chooses the one that has the focus. To scroll the text, press Tab to move to it, then use the up and down arrows, or PgUp and PgDn.
 
 ---
 
 ## Prerequisites
 
-- An X1 validator set up by `x1console`, on Ubuntu 24.04 or later.
-- Node.js 24 or newer. `x1console` installs `nvm`, the Node.js version manager, with the Node.js 20.0.0 its own scripts run on. `nvm` holds several versions side by side, and the project's [Get the Code](../README.md#get-the-code) step adds Node.js 24 beside 20.0.0. On a validator, the tool runs on 24, the oldest major it supports, since a validator can't always move to the newest at once.
+- An X1 validator set up by `x1console`, on Ubuntu 24.04 or later, or equivalent with all dependencies met (see below)
+- The ability to install Node.js 24 or newer on your machine. You don't need to do anything for this on a standard X1 validator machine.
 - The project's code on the validator, as the project's [Install](../README.md#install) section describes.
-- The validator's account, with `sudo`.
+- The validator's account, with `sudo`. If you are using `x1console`, this is already the case - you don't have to do anything.
 - The validator's public ipv4 address on one of its own interfaces. Servers behind address translation aren't supported.
-- Port 443 free on the validator, not closed by a `ufw` rule, and no `nginx` installed there, unless an earlier `apply` installed it.
-- A domain you own, where you can add a dns record.
+- Port 443 free on the validator, not closed by a `ufw` rule, and no `nginx` installed there, unless an earlier `apply` installed it.  You don't need to do anything for this unless your X1 validator machine is not at defaults for these items.
+- A domain you own, where you can add a dns record: How-to on that below.
 - `x1console`'s Telegram alerts, set up in `x1console`, if you want the tool's alerts: the tool sends them through `x1console`'s Telegram bot.
 
 ### System Programs
 
+If you are running on Ubuntu 24, you don't need to do anything for this.  Otherwise, check the optional info below.
+
+#### Optional Info on Dependencies
+
 The tool needs Ubuntu, because of where some of the system programs it uses come from. `apt` and `dpkg` come from the Debian distribution of Linux, and every distribution in its family shares them. What ties the tool to Ubuntu, one of that family, is two of the others: `ufw` comes from Ubuntu, and the nginx.org packages the tool installs are nginx.org's builds for Ubuntu. Ubuntu also installs `whiptail` with the system, and the tool draws its disclaimer's dialog with it. The tool will not work without these, and also, will not work without `systemd`. The rest are common to Linux systems that run `systemd`. A stock Ubuntu 24.04 server has every program the tool uses but three: `nvm` and Node.js 24, which the prerequisites above bring, and `nginx`, which `apply` installs. [`docs/engineering.md`](docs/engineering.md#dependencies) lists every one in its Dependencies section, with what the tool does with each.
+
+`x1console` installs `nvm`, the Node.js version manager, with the Node.js 20.0.0 its own scripts run on. `nvm` holds several versions side by side, and the project's [Get the Code](../README.md#get-the-code) step adds Node.js 24 beside 20.0.0. On a validator, the tool runs on 24, the oldest major it supports, since a validator can't always move to the newest at once.
 
 ---
 
 ## Install
 
-> **Never point the validator's own `solana` cli at the keyed url, or at the validator's own address.** That means any rpc url that contains the tool's hostname (`x1-rpc.example.com` in these docs) or the validator's public address, whether you set it from `x1console`'s network menu or with `solana config set --url`. Point the cli at X1's public rpc instead, from `x1console`'s network menu. Autopilot, the `cron` jobs `x1console` can install to look after the validator, checks the validator's health through the cli's rpc url. It answers a failed check by deleting the ledger and restarting the validator. The keyed url and the validator's own address can both fail that check. Under `--private-rpc`, the rpc no longer answers on the validator's address. The keyed url can stop answering too, for example while `nginx` restarts, or once the last api key is removed. `apply` stops at its first check, changing nothing, while the cli's url contains the tool's hostname or the validator's address.
+### Point `x1console` to a A Non-Local RPC
+
+```bash
+cd ~/x1console
+./x1console
+```
+
+Verify the rpc address you will enter below; the value shown below is a suggestion only and not guaranteed.
+
+Select "Other" (10) -> "Network" (8) -> "Custom RPC" (3) -> `https://rpc.mainnet.x1.xyz`
+
+#### Optional Background on the Non-Local RPC for `x1console`
+
+> **Do not point the validator's own `solana` cli at the url used to access the private rpc (aka "the keyed url", meaning the url for the private rpc with the api key), or at the validator's own address.** That means any rpc url that contains the tool's hostname (`x1-rpc.example.com` in these docs) or the validator's public address, whether you set it from `x1console`'s network menu or with `solana config set --url`. Point the cli at X1's public rpc instead, from `x1console`'s network menu.  Why?  Because the private rpc has more moving parts than a public rpc and thus could be less reliable, coupled with the fact that on a failed rpc response, `x1console` currently takes some somewhat drastic action.
+> Extended optional detail: Autopilot, the `cron` jobs `x1console` can install to look after the validator, checks the validator's health through the cli's rpc url. It answers a failed check by deleting the ledger and restarting the validator. The keyed url and the validator's own address can both fail that check. Under `--private-rpc`, the rpc no longer answers on the validator's address. The keyed url can stop answering too, for example while `nginx` restarts, or once the last api key is removed. `apply` stops at its first check, changing nothing, while the cli's url contains the tool's hostname or the validator's address.  Note that perhaps in the future, once `x1-validator-private-rpc` could support being the rpc for `x1console`, but more development would be needed.
+
+### Optional Background on the NodeJS Version
 
 **Start every command that runs one of the tool's `.js` files with `nvm exec 24`,** as each command below does. The validator's default `node` is Node.js 20.0.0, which `x1console` installed, and it's too old for the tool. `nvm exec 24` runs one command on Node.js 24 instead. For the tool's commands, [Usage](#usage) shows how to link its launcher, a small script that starts the tool on Node.js 24, so that the tool's name alone runs it. The standalone tools, `validate-nginx-upgrade` and `check-my-private-rpc`, have no launcher, so on the validator they always need `nvm exec 24`.
 
 ### Check That `nginx` Upgrades Keep Working
 
-Once `apply` has finished, `nginx` updates with the system's other packages, whenever `apt upgrade` runs, as `x1console`'s Update X1 Validator does. This check, the standalone tool `validate-nginx-upgrade`, proves on this machine that such an upgrade keeps a keyed url working. Run it first, before `apply` installs `nginx`: the check refuses to run while any `nginx` is installed, since it installs and removes `nginx` itself.
-
-The check installs nginx.org's previous release of `nginx`, with a throwaway api key, and runs that `nginx` under `systemd` the way the tool will. Then it upgrades `nginx` with `apt`. nginx.org's upgrade starts a new `nginx` process and hands over to it, without a restart, and the old process then exits. `systemd` tracks a service by its main process, so `systemd` must follow that handover to the new process. If it didn't, one of two things would happen. `systemd` would restart `nginx`, which drops every open connection. Or `systemd` would count `nginx` as stopped, and stop every process left in the service. The old process started the new one inside the service, so `systemd` would stop the new one too, and the keyed url would stop working. The check makes sure neither happened: `systemd` still counts `nginx` as running, now as the new process, with no restart. It also makes sure the new `nginx` still lets the throwaway key through and turns a random one away. Last, it removes everything it added. It never touches the validator's software, port 443 or the firewall.
-
-It takes a few minutes. Run it inside `tmux`, so that a dropped `ssh` connection can't stop it halfway and leave `nginx` installed. If the connection drops, log in again and run `tmux attach` to get back to it. Run it as the validator's account, from the project root, `~/x1-validator-services`. It asks for your `sudo` password. Start `tmux`, then the check:
-
 ```bash
 tmux
+```
+
+```bash
 cd ~/x1-validator-services
 nvm exec 24 node x1-validator-private-rpc/util/validate-nginx-upgrade/index.js
 ```
+
+This must end with `Passed`.  If not, read the optional material below.
+
+#### Optional Background on the Check Of `nginx` Updates
+
+`apply` is the installer and uninstaller for the private rpc itself.  Once `apply` has finished, `nginx` updates with the system's other packages, whenever `apt upgrade` runs, as `x1console`'s Update X1 Validator does. This check, the standalone tool `validate-nginx-upgrade`, proves on this machine that such an upgrade keeps a keyed url working. Run it first, before `apply` installs `nginx`: the check refuses to run while any `nginx` is installed, since it installs and removes `nginx` itself.
+
+The check installs nginx.org's previous release of `nginx`, with a throwaway api key, and runs that `nginx` under `systemd` the way the tool will. Then it upgrades `nginx` with `apt`. nginx.org's upgrade starts a new `nginx` process and hands over to it, without a restart, and the old process then exits. `systemd` tracks a service by its main process, so `systemd` must follow that handover to the new process. If it didn't, one of two things would happen. `systemd` would restart `nginx`, which drops every open connection. Or `systemd` would count `nginx` as stopped, and stop every process left in the service. The old process started the new one inside the service, so `systemd` would stop the new one too, and the keyed url would stop working. The check makes sure neither happened: `systemd` still counts `nginx` as running, now as the new process, with no restart. It also makes sure the new `nginx` still lets the throwaway key through and turns a random one away. Last, it removes everything it added. It never touches the validator's software, port 443 or the firewall.
+
+It takes a few minutes. Run it inside `tmux`, so that a dropped `ssh` connection can't stop it halfway and leave `nginx` installed. If the connection drops, log in again and run `tmux attach` to get back to it. Run it as the validator's account, from the project root, `~/x1-validator-services`. It asks for your `sudo` password. Start `tmux`, then the check.
 
 It ends with `Passed`, or with the reasons it failed. A run that leaves behind something it added fails too. It lists each removal step it couldn't finish, with a `By hand:` command that does that step. Run those commands in the order listed, then run the check again. To stop it early, press Ctrl-C: it finishes the step it's on, then removes everything it added. Once the check has ended, type `exit` to leave `tmux`. Go on with the install only once it passes.
 
@@ -137,18 +172,7 @@ Then, in the copy, set `hostname` to the name from the last step, and `publicIp`
 
 ### Run apply
 
-`apply` works in eight stages. Stage 1 checks the machine, and changes nothing. If it finds problems, `apply` lists them all and stops. Otherwise `apply` goes through stages 2 to 7, asking "Go on?" before each one:
-
-- stage 2: `nginx` from nginx.org
-- stage 3: the firewall rule for port 443
-- stage 4: the x1-validator-services password and the first api key
-- stage 5: `nginx`'s configuration and start
-- stage 6: the start-script flag
-- stage 7: the `git` hook. Then one question offers the two `cron` jobs, which run `ensure` and the key count check. Last, a test alert on Telegram, when `x1console`'s bot is set up. When Telegram refuses the test alert, or doesn't answer, `apply` still goes on to stage 8. After stage 8, it ends with exit code 1, and with a line that says what to check: the two files in which `x1console` keeps its Telegram bot's token and chat id, and whether the validator can reach Telegram.
-
-Stage 8 changes nothing: it says whether to restart the validator, and prints the url. When the run made a key, the url shows only that key's last four characters, since stage 4 showed the key in full. Otherwise the url shows `KEY` in place of the key.
-
-Until you restart the validator, its rpc still listens on every interface. So once stage 7 has installed `ensure`'s `cron` job, `ensure` alerts you within a minute that the rpc is public, and repeats the alert until the restart, as often as the `exposedReminderMinutes` setting says.
+#### Do the Dry Run of `apply`
 
 First have a look at what `apply` would do. With `--dry-run`, it prints each change it would make, and makes none. `sudo` may still ask for your password, since stage 1 reads the firewall's rules as root:
 
@@ -157,11 +181,26 @@ cd ~/x1-validator-services
 nvm exec 24 node x1-validator-private-rpc/src/cli.js apply --dry-run
 ```
 
+##### Optional Detail on the Dry Run of `apply`
+
+`apply` works in eight stages. Stage 1 checks the machine, and changes nothing. If it finds problems, `apply` lists them all and stops. Otherwise `apply` goes through stages 2 to 7, asking "Go on?" before each one:
+
+- stage 2: `nginx` from nginx.org
+- stage 3: the firewall rule for port 443
+- stage 4: the x1-validator-services password and the first api key
+- stage 5: `nginx`'s configuration and start
+- stage 6: the start-script flag
+- stage 7: the `git` hook. Then one question offers the two `cron` jobs, which run `ensure` and the key count check (`ensure-there-is-at-least-one-rpc-api-key`). Last, a test alert on Telegram, when `x1console`'s bot is set up. When Telegram refuses the test alert, or doesn't answer, `apply` still goes on to stage 8. After stage 8, it ends with exit code 1, and with a line that says what to check: the two files in which `x1console` keeps its Telegram bot's token and chat id, and whether the validator can reach Telegram.
+
+Stage 8 changes nothing: it says whether to restart the validator, and prints the url. When the run made a key, the url shows only that key's last four characters, since stage 4 showed the key in full. Otherwise the url shows `KEY` in place of the key.
+
+Until you restart the validator, its rpc still listens on every interface. So once stage 7 has installed `ensure`'s `cron` job, `ensure` alerts you within a minute that the rpc is public, and repeats the alert until the restart, as often as the `exposedReminderMinutes` setting says.
+
 The first run that sets the tool up, the staging run, is started with `--acme-staging`. With it, `apply` gets the certificate from Let's Encrypt's staging service, whose certificates no client trusts. At stage 5, `nginx` starts, and its ACME module asks Let's Encrypt for the certificate. Stage 5 waits for the certificate as long as the `certificateWaitSeconds` setting says, and stops the run if none comes. A mistake, such as a dns record Let's Encrypt can't see yet, makes the request fail. Let's Encrypt allows only five failed requests an hour for one hostname, but failures at the staging service don't count toward that limit. So a mistake found on the staging run can't hold up the real certificate.
 
 During the staging run, at its stage for the first api key, `apply` asks for a new x1-validator-services password, typed twice, with at least as many characters as the `passwordMinLength` setting says. Then `apply` makes the first api key. It writes the key's hash and record, with no email, to the api keys' file, `~/.config/x1-validator-services/hashed-api-keys.json`. Then it prints the key's two urls, https and wss, with the key in them. **Save them now, off the validator**: the client needs them, and so do you, to remove the key later, since no command can show the key again. None of the tool's files on the validator holds a usable key, but a url saved there would give one to anyone who breaks into the validator or copies its disk.
 
-Then `apply` says how `systemd` would protect a saved password on this machine, and asks whether to save the password there. If you forget the password, `add-api-key` can't make a key, and you can recover the password only if you saved it. Features to come will also use a saved password to read the records unattended: billing, and rotation notices, which will email a key's client when the key is due to be replaced. None of the tool's commands reads a saved password yet, and `nginx` never needs it. [Api Key Security](#api-key-security) says what `systemd`'s protection guards against, and how root reads a saved password back.
+Then `apply` says how `systemd` would protect a saved password on this machine, and asks whether to save the password there. If you forget the password, `add-api-key` can't make a key, and you can recover the password only if you saved it. Features to come will also use a saved password to read the records unattended: billing, and rotation notices, which will email a key's client when the key is due to be replaced. None of the tool's commands reads a saved password yet, and `nginx` never needs it. The [Security](#security) section says what `systemd`'s protection guards against, and how root reads a saved password back.
 
 `apply` asks whether to save the password only right after it makes the first key. It makes the first key only while the api keys' file holds no key's hash. So if you answer no, or stop the run at the question, such as with Ctrl-C, no later run asks again, and the password stays unsaved.
 
@@ -169,11 +208,20 @@ Then `apply` says how `systemd` would protect a saved password on this machine, 
 
 Start the staging run inside `tmux`, as with the upgrade check, so that a dropped `ssh` connection can't stop the run at the save question, which no later run asks again:
 
+#### Do the Staging Run of `apply`
+
 ```bash
 tmux
+```
+
+```bash
 cd ~/x1-validator-services
 nvm exec 24 node x1-validator-private-rpc/src/cli.js apply --acme-staging
 ```
+
+After the Dry and Staging Runs of `apply` succeeds, then we do the Production Run.  The reason for two runs is to have maximum certainty that the x1 validator will not get messed up.
+
+##### Optional Detail on the Staging Run of `apply`
 
 Every stage first checks whether its work is done, so running `apply` again changes nothing that's in place. If it stops partway, fix any problem it names, then run it again with the same options, and it picks up from there. So after a staging run that stopped, such as at stage 5 with no certificate, run `apply` with `--acme-staging` again. A key it made and showed stays, so the next run makes none.
 
@@ -182,6 +230,12 @@ A run also stops at stage 5 if `nginx` refuses the configuration the stage wrote
 If you stop `apply` before stage 6, its flag stage, the start script stays as it was. `ensure`, whether `cron`, the `git` hook or you start it, adds the flag only when stage 6 or `turn-on-private-rpc` has turned private rpc on.
 
 A staging run that finishes gets its certificate at stage 5. The staging service checks that the hostname is yours the same way as for a real certificate, so that run shows that Let's Encrypt can check your hostname. Once the staging run has finished, and you've saved the key's urls, type `exit` to leave `tmux`, so that its scrollback doesn't keep the urls on the validator. The next run, without `--acme-staging`, gets the real certificate. It changes `nginx`'s configuration, but not the api keys, so the key from the staging run stays valid. It asks for no x1-validator-services password. Start it from the project root:
+
+#### Do the Production Run of `apply`
+
+Okay to answer `y` to everything.  The Production Run will leave your API key that the Staging Run created, as it is.
+
+Do this step from `tmux` as previously; you are already in `tmux` if you followed the directions above.
 
 ```bash
 cd ~/x1-validator-services
@@ -192,13 +246,32 @@ nvm exec 24 node x1-validator-private-rpc/src/cli.js apply
 
 The validator reads its flags only when it starts, so `--private-rpc` takes effect at its next start. In `x1console`, choose 2. Validator, then 1. Start/Restart Validator, at a moment when the Validator screen shows no leader slot coming soon. The keyed url works before the restart too: `nginx` forwards to the rpc on 127.0.0.1, and until the restart the rpc listens on every interface, 127.0.0.1 among them.
 
-After the restart, check from another machine that the rpc no longer answers on the validator's address. This should fail to connect:
+After the restart, check from another machine that the rpc no longer answers on the validator's address. This (using your validator's address) should fail to connect:
 
 ```bash
-curl -m 5 http://203.0.113.10:8899/health
+curl -m 5 http://x1-rpc.example.net:8899/health
 ```
 
-Replace `203.0.113.10` with the validator's address. Then check the keyed url with `check-my-private-rpc`, as [Check](#check) describes.
+#### Verify the Validator's Private RPC
+
+Replace `x1-rpc.example.net` with your own validator's rpc address, making sure to leave the port number, `:8899`, in there.
+
+Then check the keyed url with `check-my-private-rpc`, as [Check](#check) describes.
+
+### Update `x1console`
+
+`x1-private-validator-rpc` may need to alter default configuration on `x1console` when `x1console` updates.  To ensure that your private rpc will work after an update of `x1console`, now you will test that.
+
+```bash
+cd ~/x1console
+./x1console
+```
+
+On the terminal, select "Other" (10) -> "Update" (2) -> "Update X1 Console" (2).
+
+Then, go ahead and return to the Main Menu of `x1console` and check the `Status:` field it prints out.  It should read "Active".  
+
+Finally, do the steps in [Verify the Validator's Private RPC](#verify-the-validators-private-rpc) to make sure everything is working properly.
 
 ### Cronitor Heartbeat
 
@@ -211,17 +284,19 @@ The heartbeat is optional. Without a url, `ensure` doesn't check in. To set it u
    - a grace period of 60 seconds
    - an alert after three consecutive missed runs, so one lost check-in doesn't set it off
 2. Copy the monitor's telemetry url, which looks like `https://cronitor.link/p/YOUR_CRONITOR_API_KEY/YOUR_MONITOR_KEY`. Treat it as a credential: anyone who has it can check in for you and hide an outage.
-3. Add it to the project root's `.env` (see [Credentials](../README.md#credentials)):
+3. Add it to the project root's `.env` (be sure to follow the instructions at [Credentials](../README.md#credentials)):
 
    ```text
    X1_PRIVATE_RPC_CRONITOR_URL=https://cronitor.link/p/YOUR_CRONITOR_API_KEY/YOUR_MONITOR_KEY
    ```
 
-4. Test it. Run `crontab -e`, and put a `#` in front of `ensure`'s line, the one that starts with `* * * * *`. Leave the key count check's line, which starts with `0 */`, as it is. Within about five minutes, Cronitor should alert you on Telegram. Then remove the `#`. Once the check-ins resume, Cronitor sends a recovery notice.
+4. Test it. Run `crontab -e`, and put a `#` in front of `ensure`'s line, the one that starts with `* * * * *` and has, after possibly some `mkdir` commands, the command, `ensure` (it's bracketed by space characters). Leave the key count check's line, which starts with `0 */`, as it is.  Exit the text editor so that `cron` will load the new settings (e.g., see your change).  Within about five minutes, Cronitor should alert you on Telegram. Then remove the `#`. Once the check-ins resume, Cronitor sends a recovery notice.
 
 ### Usage
 
-Once `apply` has finished, `systemd` runs `nginx`, and starts it at each boot. [How It Works](#how-it-works) says what runs `ensure` and the key count check on their own. You run the tool's commands, and its two standalone tools, when you need them.
+Once `apply` has finished, `systemd` runs `nginx`, and starts it at each boot. There's nothing more that you need to do.  The `x1-validator-private-rpc` tool has some optional capabilities, though.  If you want to learn more, read on below.
+
+[How It Works](#optional-detail-on-how-it-works) says what runs `x1-validator-private-rpc`'s cronjob tools, `ensure` and the key count check (`ensure-there-is-at-least-one-rpc-api-key`), on their own. You run the tool's commands, and its two standalone tools, when you need them.
 
 Run the tool as the validator's account, from the project root, on Node.js 24. Its `--help` lists its commands:
 
@@ -333,6 +408,8 @@ Two checks send no alert: whether the running validator carries `--private-rpc`,
 
 ## Configure
 
+Once you have finished the [Run](#run) section above, you don't need to do anything more.  The following covers optional settings.
+
 Your settings go in `x1-validator-private-rpc/app-config/user-configurable/private-rpc.json`, the file [Set the Hostname](#set-the-hostname) made. The [README in its folder](app-config/user-configurable/README.md) says what the file holds, and where every setting is described. After changing any setting, run `apply` again. It rewrites what the change affects, such as `nginx`'s configuration. If you had turned private rpc off, run `turn-off-private-rpc` again once `apply` is done, since `apply` turns private rpc back on.
 
 One setting you may want to change is `rateLimitRequestsPerSecond`: how many keyed requests a second `nginx` forwards to the rpc, all keys together. If your clients get 429 Too Many Requests, raising it lets more of their requests through, but each one competes with voting, as [What the Tool Is For](#what-the-tool-is-for) explains.
@@ -351,7 +428,9 @@ The Cronitor url is a credential, so it goes in the project root's `.env` instea
 
 ## Update
 
-The tool has no releases: an update brings the newest code from the project's `main` branch. When you run `apply` after an update, it rewrites the files it wrote for `nginx`, and the tool's `cron` lines, wherever the new version writes them differently. nginx.org's `apt` repository stays as the first `apply` set it up.
+Normally, you should not need to update.  Possibly, updates to `x1console` or changes to the X1 validator set-up may require you to update.
+
+The tool may be updated manually either from a release or from the newest code from the project's `main` branch. When you run `apply` after an update, it rewrites the files it wrote for `nginx`, and the tool's `cron` lines, wherever the new version writes them differently. nginx.org's `apt` repository stays as the first `apply` set it up.
 
 An update can raise the Node.js version the tool needs. The tool's `cron` lines and its `git` hook each start the tool with the full path of the Node.js that ran the last `apply`, so after such an update they still name the older Node.js. The tool checks its Node.js before anything else, so every run they start stops at once. Then `ensure` puts no flag back, and neither it nor the key count check sends an alert. So run `apply` as soon as the new code and its packages are installed: `apply` rewrites the lines and the hook when they name another Node.js, or an old path to the tool.
 
@@ -419,7 +498,9 @@ Whatever a run of `undo-apply` doesn't take back, such as a step that failed, st
 
 ---
 
-## Api Key Security
+## Security
+
+The following is optional detail about the security measures taken by `x1-validator-private-rpc`.
 
 - **Hashes for `nginx`.** `nginx` reads only each key's SHA-256 hash, from an unencrypted list, `/etc/nginx/x1-validator-private-rpc/hashed-api-keys.map`, and checks a request by hashing the key it carries. A random 256-bit key can't be worked back from its hash. A guessed key works if its hash matches any hash in the list, so each hash the list holds makes a guess likelier to work. Even with the list at its 500,000 limit, an even chance of finding any one key would take about 5×10⁴² years at the whole Bitcoin network's rate. So none of the tool's files on the validator holds a usable key, and the list needs no encryption. With nothing to decrypt, `nginx` never needs a password: a restart of `nginx`, or a reboot, needs nobody to type one.
 - **Never an argument.** A key is never a command's argument, so no other user sees it in a process list.

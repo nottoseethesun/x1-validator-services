@@ -173,7 +173,7 @@ named-checkzone example.com example.com.zone
 
 ## Verifying the Record
 
-Check from a machine other than the validator, and from the validator too:
+Check from a machine other than the validator, and from the validator too (note tht for the @ns1... example, the common form is `@ns1.<your-providers-business-name>.<com, or net or io>`):
 
 ```bash
 getent hosts x1-rpc.example.com
