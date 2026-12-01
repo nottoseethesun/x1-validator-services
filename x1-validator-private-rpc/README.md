@@ -2,6 +2,8 @@
 
 ![A bronze-armored X1 defender robot with teal eyes holds up a glowing key beside a door marked 443, while shadowy figures stand behind a red line on the floor. At center, a round vault door marked 8899 frames a glowing core whose teal beam falls to the floor. Through a viewport, a bright streak and a storm of sparks cut across space beside a planet. Inspired by Isaac Asimov's story "Reason" (Astounding Science Fiction, 1941; collected in I, Robot).](../assets/images/x1-defender-robot.png "X1 Defender Robot")
 
+*A bronze-armored X1 defender robot with teal eyes holds up a glowing key beside a door marked 443, while shadowy figures stand behind a red line on the floor. At center, a round vault door marked 8899 frames a glowing core whose teal beam falls to the floor. Through a viewport, a bright streak and a storm of sparks cut across space beside a planet. Inspired by Isaac Asimov's story "Reason" (Astounding Science Fiction, 1941; collected in I, Robot).*
+
 ## Overview
 
 ### What the Tool Is For
