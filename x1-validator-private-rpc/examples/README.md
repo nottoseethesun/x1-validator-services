@@ -1,14 +1,6 @@
 # Examples
 
-`apply` writes each of these files for you, with your own values. They're here to read. Each but the list of hashes opens with a short header that says what it is. The list has none, since `apply` writes it as hash lines alone. The commands below show where each one goes, for a set-up by hand. Don't leave such a copy on a machine where you'll run `apply`. It won't write over an `nginx` configuration, key check or drop-in it didn't write: it stops, and says to move the file away.
-
-Replace the placeholders with your own values:
-
-- `x1-rpc.example.com`: your rpc's hostname
-- `203.0.113.10`: the validator's public ipv4 address
-- `HASH`: an api key's SHA-256 hash, in hex
-
-For a set-up by hand, run the copy commands from this feature's folder, `~/x1-validator-services/x1-validator-private-rpc`.
+x1-validator-private-rpc's `apply` command, which makes the validator's rpc private and puts it behind `nginx`, as the feature's [README](../README.md) describes, writes each of the files below on the validator, with your own values. This folder holds an example of each, written for placeholder values, for you to read:
 
 | Example | What it is |
 | --- | --- |
@@ -17,9 +9,20 @@ For a set-up by hand, run the copy commands from this feature's folder, `~/x1-va
 | `systemd/x1-validator-private-rpc.conf.example` | The `systemd` drop-in that starts `nginx` with the tool's configuration and its own read-only `/dev`, after making its log folder when it's missing |
 | `apt/nginx.sources.example` | nginx.org's `apt` repository |
 | `apt/99nginx.example` | The `apt` pin that prefers nginx.org's packages |
-| `cron/x1-validator-private-rpc-ensure.cron.example` | The `crontab` line that runs `ensure` every minute |
-| `cron/x1-validator-private-rpc-api-key-count.cron.example` | The `crontab` line that checks every few hours that `nginx` holds an api key |
+| `cron/x1-validator-private-rpc-ensure.cron.example` | The `crontab` line that runs `ensure` every minute. `ensure` is the tool's command that keeps the rpc private: it puts `--private-rpc` back into `x1console`'s start script after an `x1console` update takes it out, and sends the tool's Telegram alerts. |
+| `cron/x1-validator-private-rpc-api-key-count.cron.example` | The `crontab` line that checks every few hours that `nginx`'s list of the api keys' hashes isn't empty |
 | `git-hooks/post-merge.example` | The tool's `git` hook in `x1console`'s checkout, which runs `ensure` after an update |
+
+The placeholders:
+
+- `x1-rpc.example.com`: your rpc's hostname
+- `203.0.113.10`: the validator's public ipv4 address
+- `HASH`: an api key's SHA-256 hash, in hex
+- `v24.X.Y`: the release of Node.js 24 that runs the tool, the newest that `nvm` holds. `nvm which 24` prints its `node`'s full path.
+
+Each example but `nginx`'s list of hashes opens with a short header that says what it is. The list has none, since `apply` writes it as hash lines alone.
+
+The sections below show where each file goes, for a set-up by hand. Replace the placeholders with your own values, and run the copy commands from this feature's folder, `~/x1-validator-services/x1-validator-private-rpc`. `apply` also installs the key check, the njs file `nginx` runs on each request. It has no example here, since the tool ships it as is. If `apply` finds an `nginx` configuration, a `systemd` drop-in or a key check that it didn't write, it stops, and says to move the file away. But a file that holds just what `apply` would write doesn't stop it, and a copy of the key check or of the drop-in made as the sections below show holds just that. `apply` then leaves the file as it is, and so does a later run of `undo-apply`, the tool's command that takes back only what `apply` changed. So don't leave such a copy on a machine where you'll run `apply`.
 
 ## `nginx`
 

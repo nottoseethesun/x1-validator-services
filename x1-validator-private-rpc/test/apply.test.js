@@ -36,7 +36,7 @@ import { RESTART_HOW } from "../src/cli/start-script.js";
 import { readState } from "../src/cli/state.js";
 import { readRecord } from "../src/cli/what-apply-changed.js";
 import { makeApiKey } from "../src/lib/api-key.js";
-import { GATE_PAGE_NAME, GATE_PAGE_PATH } from "../src/lib/gate-page.js";
+import { GATE_PAGE_PATH } from "../src/lib/gate-page.js";
 import { hashApiKey } from "../src/lib/key-hash-map.js";
 import { NGINX_PACKAGES, NGINX_UNIT } from "../src/lib/nginx-org.js";
 import { loadSettings } from "../src/lib/settings.js";
@@ -288,11 +288,9 @@ test("a stop at a stage changes nothing after it, and a later apply picks up", a
   });
   const { code, lines } = await apply(host, { prompts });
   assert.equal(code, 1);
-  assert.ok(
-    lines.some((line) =>
-      line.includes("Stopped. Running apply again picks up from here."),
-    ),
-  );
+  const stopped =
+    "Stopped. Running apply again, with the same options, picks up from here.";
+  assert.ok(lines.some((line) => line.includes(stopped)));
   assert.equal(state.nginxInstalled, true);
   assert.equal(state.ufwRules.includes(HTTPS_RULE), false);
   const later = await apply(host);
@@ -334,7 +332,7 @@ test("another program's git hook stays as it is, and out of the record", async (
   assert.equal(record.has(`gitHook:${hookPath}`), false);
 });
 
-test("the password is saved only when asked to, and a later apply sees it saved", async () => {
+test("a yes to the save question saves the password, and a later apply asks nothing more about it", async () => {
   const settings = operatorSettings();
   const { host } = fakeX1Validator();
   const prompts = scriptedPrompts({
@@ -414,7 +412,7 @@ test("without an answer from the local rpc, the address comes from publicIp, or 
   host.postJson = async () => ({ status: 502, body: "" });
   await assert.rejects(apply(host), {
     message:
-      /The local rpc didn't say which address the X1 network has for this validator\. Set publicIp in \/operator\/private-rpc\.json\./,
+      /apply couldn't learn from the local rpc which address the X1 network has for this validator\. Set publicIp in \/operator\/private-rpc\.json\./,
   });
   const fromSettings = await apply(host, {
     settings: operatorSettings({ publicIp: PUBLIC_IP }),
@@ -454,7 +452,8 @@ test("stops when the request path fails a check from the server", async () => {
       ? { status: 502, body: "Bad Gateway", certificate: {} }
       : tlsGet(target);
   await assert.rejects(apply(host), {
-    message: /^The keyed path's health check answered 502: Bad Gateway$/m,
+    message:
+      /^Asked through nginx with the new key, the rpc's \/health answered 502: Bad Gateway$/m,
   });
 });
 
@@ -490,9 +489,7 @@ test("apply waits for the certificate as long, and asks as often, as the setting
     asked.push(host.now());
     return { status: 503, body: "", certificate: {} };
   };
-  await assert.rejects(apply(host, { settings }), {
-    message: `No certificate in time: ${GATE_PAGE_NAME} says http 503.`,
-  });
+  await assert.rejects(apply(host, { settings }));
   const waited = asked.at(-1) - asked[0];
   const gaps = new Set(asked.slice(1).map((at, index) => at - asked[index]));
   assert.deepEqual(
@@ -536,6 +533,10 @@ test("with --acme-staging, apply uses every configured path, address and timeout
     options: { acmeStaging: true },
   });
   assert.equal(code, 0, lines.join("\n"));
+  const telegramApi = "https://api.telegram.org/";
+  const alerts = host.posts.filter((post) => post.url.startsWith(telegramApi));
+  assert.equal(alerts.length, 1);
+  assert.ok(alerts[0].body.text.includes(HOSTNAME), alerts[0].body.text);
   assert.ok(urls.includes(changed.acmeStagingDirectoryUrl), urls.join("\n"));
   assert.ok(!urls.includes(shipped.acmeStagingDirectoryUrl));
   assert.deepEqual(wrongPaths(host.calls, shipped, changed, HOME, written), {

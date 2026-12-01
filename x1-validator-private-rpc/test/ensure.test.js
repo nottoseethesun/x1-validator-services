@@ -4,13 +4,14 @@
  * Tests ensure on a fake validator that apply set up:
  *
  * - nothing before apply
- * - the flag put back after an update, with one notice and one alert
+ * - the flag put back after an update, with one line in ensure's output
+ *   and one Telegram notice
  * - a run skipped while another command holds the start script's lock
- * - an update waited out, for as long as the settings say, and while git
- *   holds its lock in the checkout they name, unless the git hook runs
- *   ensure
- * - the reason the flag couldn't go back, in the alert, and no alert that
- *   it's back
+ * - an update waited out, for as long as the settings say, while git
+ *   holds its lock in the checkout they name, and while git works there,
+ *   as through a slow fetch, unless the git hook runs ensure
+ * - the reason the flag couldn't go back, in the alert, and no notice
+ *   that it's back, also when the start script can't be written
  * - a public rpc's alert and its repeats, as often as the settings say
  * - the certificate's warning, as many days ahead as they say, and its
  *   alert's repeats, as often as they say
@@ -18,8 +19,9 @@
  * - an alert Telegram didn't take, sent at the next run
  * - a damaged alert state, set aside for a fresh one
  * - the Cronitor check-in, tried as many times as the settings say, and
- *   what --quiet prints
- * - every check passing with every setting changed
+ *   what --quiet prints, an outage of Cronitor's included
+ * - every check passing with every setting changed, and an alert sent
+ *   through the Telegram files in the folder they name for x1console
  * - in every run, no question and no sudo, and the hostname apply set
  *   nginx up with, whatever the settings name now
  */
@@ -184,7 +186,7 @@ test("waits out an update in progress, unless the tool's git hook runs it", asyn
   // A run by hand says when to run it again, for a machine without cron.
   assert.ok(
     recent.lines.some((line) =>
-      line.endsWith(`gone unchanged for ${quietMs / 1000} seconds.`),
+      line.includes(`gone unchanged for ${quietMs / 1000} seconds,`),
     ),
     recent.lines.join("\n"),
   );
@@ -194,6 +196,37 @@ test("waits out an update in progress, unless the tool's git hook runs it", asyn
   await ensure(host, settings);
   assert.doesNotMatch(host.files.get(scriptPath), /--private-rpc/);
   await ensure(host, settings, { fromGitHook: true });
+  assert.match(host.files.get(scriptPath), /--private-rpc/);
+});
+
+test("waits while git works in x1console's folder, as through a slow fetch, unless the tool's git hook runs it", async () => {
+  // Every setting changed, so only git in the configured checkout counts.
+  const { changed } = shippedAndChangedSettings();
+  const { host, settings, scriptPath } = await appliedValidator(
+    { state: PRIVATE, settings: { ...changed, hostname: HOSTNAME } },
+    {},
+  );
+  const quietMs = settings.startScriptQuietSeconds * 1000;
+  // The stash changed the script long ago, and git holds no lock: only
+  // the pull's fetch is still at work.
+  host.files.set(scriptPath, scriptWithoutFlag());
+  host.modified.set(scriptPath, host.now());
+  await host.sleep(quietMs + 60000);
+  const x1consoleDir = homePath(settings.x1consoleDir, HOME);
+  host.programs.set(x1consoleDir, ["bash", "git", "git-remote-http"]);
+  const fetching = await ensure(host, settings, { quiet: false });
+  assert.doesNotMatch(host.files.get(scriptPath), /--private-rpc/);
+  assert.ok(
+    fetching.lines.some((line) => line.includes("x1console may be updating")),
+    fetching.lines.join("\n"),
+  );
+  await ensure(host, settings, { fromGitHook: true });
+  assert.match(host.files.get(scriptPath), /--private-rpc/);
+  // Another program that works there holds nothing off.
+  host.files.set(scriptPath, scriptWithoutFlag());
+  host.modified.set(scriptPath, host.now() - quietMs - 60000);
+  host.programs.set(x1consoleDir, ["bash"]);
+  await ensure(host, settings);
   assert.match(host.files.get(scriptPath), /--private-rpc/);
 });
 
@@ -217,6 +250,41 @@ test("when the flag can't go back, the alert says why", async () => {
     telegramTexts(host).some((text) => text.endsWith(FLAG_RESTORED)),
     false,
   );
+});
+
+test("when the start script can't be written, as on a full disk, the alert says why, and the check-in still goes", async () => {
+  const { host, settings, scriptPath } = await appliedValidator(
+    { state: PRIVATE, telegram: true },
+    {},
+  );
+  host.files.set(scriptPath, scriptWithoutFlag());
+  host.modified.set(scriptPath, host.now());
+  await host.sleep(settings.startScriptQuietSeconds * 1000);
+  const full = "ENOSPC: no space left on device, write";
+  const writeUserFile = host.writeUserFile;
+  host.writeUserFile = (filePath, content, mode) => {
+    if (filePath === scriptPath) {
+      throw new Error(full);
+    }
+    writeUserFile(filePath, content, mode);
+  };
+  host.files.set(
+    featurePaths().envPath,
+    `${CRONITOR_URL}=https://cronitor.link/p/KEY/MONITOR\n`,
+  );
+  const checkedIn = [];
+  host.httpsGet = async (url) => {
+    checkedIn.push(url);
+    return { status: 200, body: "" };
+  };
+  const { code } = await ensure(host, settings);
+  assert.equal(code, 1);
+  assert.equal(host.files.get(scriptPath), scriptWithoutFlag());
+  const alert = telegramTexts(host).find((text) =>
+    text.includes("couldn't put it back"),
+  );
+  assert.ok(alert.endsWith(full), alert);
+  assert.equal(checkedIn.length, 1);
 });
 
 test("a public rpc alerts once, then again after the reminder interval", async () => {
@@ -410,14 +478,48 @@ test("checks in with Cronitor when .env holds its url, and tries as many times a
   assert.equal(fetched.length, tries);
 });
 
-test("with every setting changed, it reports every check without --quiet, and nothing with it when all is well", async () => {
+test("under --quiet, an outage of Cronitor's adds its failed tries to the output at its first run alone, and its end one line, as the alert state records", async () => {
+  const { host, settings } = await appliedValidator({ state: PRIVATE }, {});
+  const { envPath, alertStatePath } = featurePaths();
+  host.files.set(
+    envPath,
+    `${CRONITOR_URL}=https://cronitor.link/p/KEY/MONITOR\n`,
+  );
+  let status = 503;
+  host.httpsGet = async () => ({ status, body: "" });
+  const tries = settings.cronitorCheckInTries;
+  const first = await ensure(host, settings);
+  assert.deepEqual(
+    first.lines,
+    Array.from(
+      { length: tries },
+      (_, index) =>
+        `[heartbeat] Cronitor's check-in, try ${index + 1} of ${tries}, answered http ${status}.`,
+    ),
+  );
+  assert.equal(JSON.parse(host.files.get(alertStatePath)).checkInFailed, true);
+  const lasting = await ensure(host, settings);
+  assert.deepEqual(lasting.lines, []);
+  status = 200;
+  const back = await ensure(host, settings);
+  assert.deepEqual(back.lines, [
+    "[heartbeat] Cronitor's check-in went through again.",
+  ]);
+  const after = await ensure(host, settings);
+  assert.deepEqual(after.lines, []);
+  assert.equal(JSON.parse(host.files.get(alertStatePath)).checkInFailed, false);
+});
+
+test("with every setting changed, it reports every check without --quiet, nothing with it when all is well, and an alert through the Telegram files in the folder x1consoleDir names", async () => {
   /*-
    * Every setting changed, so a check that read a shipped value, such as
-   * x1console's start script's place, would show.
+   * x1console's start script's place, or the folder of x1console's
+   * Telegram files, would show.
    */
   const { changed } = shippedAndChangedSettings();
-  const { host, settings } = await appliedValidator({
+  const { host, state, settings } = await appliedValidator({
     state: PRIVATE,
+    telegram: true,
     settings: { ...changed, hostname: HOSTNAME },
   });
   const quiet = await ensure(host, settings);
@@ -430,4 +532,7 @@ test("with every setting changed, it reports every check without --quiet, and no
     loud.lines.join("\n"),
   );
   assert.ok(loud.lines.includes(`[ensure] ok: ${GATE_PAGE_NAME} says ok.`));
+  state.active = false;
+  await ensure(host, settings);
+  assert.ok(telegramTexts(host).some((text) => text.includes("nginx is down")));
 });

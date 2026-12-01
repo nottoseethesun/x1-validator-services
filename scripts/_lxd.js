@@ -5,8 +5,9 @@
  * its phases:
  *
  * - running a command in the test's container as root, or as the
- *   container's ordinary user from the project's folder with Node.js
- *   20.0.0 first on the PATH, as a validator's account runs the tool
+ *   container's ordinary user from the project's folder, with the
+ *   Node.js the test copied in, the one validators run the tool on,
+ *   first on the PATH
  * - running a command there in a real terminal, and answering its
  *   prompts as they appear, the disclaimer's dialog among them
  * - reading the start script and ufw's rules there
@@ -15,7 +16,8 @@
  *
  * What counts as left behind comes from the app: the paths in the
  * settings the tool loads in the container, nginx.org's repository
- * files, the folders above them, the nginx package and its account.
+ * files, nginx's log folder, the folders above them, the nginx package
+ * and its account.
  */
 
 import { spawn } from "node:child_process";
@@ -43,8 +45,9 @@ const COMMAND_TIMEOUT_MS = 10 * 60 * 1000;
 
 /**
  * The answer to the disclaimer's dialog, which each run that can change
- * the system shows first: once its Decline button shows, the left arrow
- * moves to Affirm, and Enter chooses it.
+ * the system shows first, but for a run of ensure: once the dialog's
+ * Decline button shows, the left arrow moves to Affirm, and Enter
+ * chooses it.
  */
 export const AFFIRM_DISCLAIMER = [DECLINE_BUTTON, "\x1b[D\r"];
 
@@ -115,8 +118,8 @@ export function asRootCaptured(name, command) {
 
 /**
  * Builds the arguments of `lxc` that run a command in the container as
- * its ordinary user, from the project's folder, with Node.js 20.0.0
- * first on the PATH.
+ * its ordinary user, from the project's folder, with the Node.js the
+ * test copied in first on the PATH.
  * @param {string} name  The container.
  * @param {string[]} command  The command and its arguments.
  * @param {Object<string, string>} [env]  More environment variables.
@@ -160,7 +163,11 @@ export function asUser(name, command, env = {}) {
  * TERM is set, so whiptail knows the arrow keys.
  * @param {string} name  The container.
  * @param {string} command  The command, as the shell reads it.
- * @param {[string, string][]} answers  Each prompt's text, and its answer.
+ * @param {[string, string][]} answers  Each prompt's text, and its
+ *   answer, in the order the command shows them. Each prompt is looked
+ *   for only once the one before it is answered, so a prompt listed out
+ *   of order goes unanswered, and a command waiting for it holds the test
+ *   until the 10-minute limit.
  * @param {Object<string, string>} [env]  More environment variables.
  * @returns {Promise<{code: number, output: string}>}
  */

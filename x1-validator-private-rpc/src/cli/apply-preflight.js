@@ -3,13 +3,16 @@
  * @description
  * apply's first stage, which changes nothing. It reads what the later
  * stages need: systemd's answer about a TPM2 chip, the rpc port from
- * x1console's start script, the validator's public address, and the
- * system's dns resolver. It stops, listing every problem at once, when
- * the machine isn't one the tool can set up: not Ubuntu 24.04 or later,
- * systemd older than 250, a tool missing, nginx installed by something
- * else, port 443 taken, a ufw rule that closes port 443, the address not
- * on this machine, the solana cli pointed at this validator, the
- * hostname pointing elsewhere, or Let's Encrypt out of reach.
+ * x1console's start script, the validator's public address, the
+ * system's dns resolver, and the Ubuntu release's code name. It stops,
+ * listing every problem at once, when the machine isn't one the tool can
+ * set up: not Ubuntu 24.04 or later, systemd older than 250, a tool
+ * missing, no hostname set, a start script it can't read or refuses,
+ * nginx installed by something else, port 443 taken, a ufw rule that
+ * closes port 443, no public address found, the address not on this
+ * machine, the solana cli pointed at this validator, the hostname
+ * pointing elsewhere, Let's Encrypt out of reach, or no nameserver in
+ * /etc/resolv.conf.
  *
  * The public address is the `publicIp` setting when set. Otherwise it's
  * the gossip address the X1 network has for this validator, which the
@@ -17,8 +20,13 @@
  */
 
 import { installedVersion } from "../lib/apt.js";
+import { NGINX_UNIT } from "../lib/nginx-org.js";
 import { parseOsRelease } from "../lib/os-release.js";
-import { MIN_SYSTEMD_VERSION, systemdVersion } from "../lib/systemd.js";
+import {
+  MIN_SYSTEMD_VERSION,
+  systemdVersion,
+  unitActiveState,
+} from "../lib/systemd.js";
 import { httpsRuleOf, httpsRuleProblem, packageKey } from "./apply-install.js";
 import { homePath, startScriptPathOf } from "./feature-paths.js";
 import { readStartScript } from "./start-script.js";
@@ -187,7 +195,9 @@ function checkFirewall(host, missing, problems) {
 
 /**
  * Checks that nginx is missing or apply's own, and that port 443 is free
- * or nginx's.
+ * or held by apply's own nginx, running. undo-apply leaves that nginx on
+ * record but stopped, and then whatever holds the port is another
+ * program.
  * @param {object} host  The host.
  * @param {Map<string, object>} whatApplyChanged  apply's record.
  * @param {string[]} problems  Collects what's wrong.
@@ -202,7 +212,9 @@ function checkNginx(host, whatApplyChanged, problems) {
     );
   }
   const listening = host.run("ss", ["-ltnH", "sport = :443"]).stdout.trim();
-  if (listening !== "" && ours === false) {
+  const oursRuns =
+    ours === true && unitActiveState(host, NGINX_UNIT) === "active";
+  if (listening !== "" && oursRuns === false) {
     problems.push("Something already listens on port 443.");
   }
 }
@@ -312,8 +324,8 @@ export async function preflight(context) {
       : await gossipAddress(host, rpcPort, timeoutMs));
   if (publicIp === undefined || publicIp === null) {
     problems.push(
-      "The local rpc didn't say which address the X1 network has for this " +
-        `validator. Set publicIp in ${overridePath}.`,
+      "apply couldn't learn from the local rpc which address the X1 network " +
+        `has for this validator. Set publicIp in ${overridePath}.`,
     );
   } else if (settings.hostname !== undefined && settings.hostname !== null) {
     await checkAddress(

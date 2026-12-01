@@ -2,16 +2,22 @@
  * @file x1-validator-private-rpc/test/apply-fails-part-way.test.js
  * @description
  * Tests apply's record when apply fails part way, and undo-apply after
- * it, on a fake validator. apply records each change of its nginx stage
- * just before making it. So a run that dies during apt's install, or
- * fails while writing nginx.org's repository files, leaves every change
- * on record. After a run that failed at either point, or while waiting
- * for the certificate, undo-apply leaves the machine as apply found it,
- * once the operator has purged the nginx it leaves, and skips a package
- * on record that apt never installed. On a first install, a
- * configuration nginx -t refuses leaves none of the files the run wrote
- * for nginx, is kept in the tool's error log, and undo-apply takes all
- * back.
+ * it, on a fake validator. apply's second stage, which installs nginx,
+ * records each of nginx.org's repository files just before writing it,
+ * and each package just before apt installs that package. So a run that
+ * dies during apt's install, or fails while writing nginx.org's
+ * repository files, leaves every change on record. After a run that
+ * failed at either point, or while waiting for the certificate, with a
+ * message that says where to look for why, undo-apply leaves the machine
+ * as apply found it. Since undo-apply never removes a package, undoing a
+ * run that got as far as installing nginx takes two runs of undo-apply,
+ * with the operator's purge of nginx between them. undo-apply takes each
+ * package on record that apt never installed off the record, and says
+ * that nginx isn't installed and how to purge what an apt remove may have
+ * left. On a first install, a configuration nginx -t refuses leaves none
+ * of the key check, nginx.conf and drop-in that the run wrote. The
+ * refused configuration is kept in the tool's error log, and the same two
+ * runs of undo-apply leave the machine as apply found it.
  */
 
 import assert from "node:assert/strict";
@@ -20,8 +26,8 @@ import { runApply } from "../src/cli/apply.js";
 import { featurePaths } from "../src/cli/feature-paths.js";
 import { NGINX_GONE_ALREADY, runUndoApply } from "../src/cli/undo-apply.js";
 import { partsOf, readRecord } from "../src/cli/what-apply-changed.js";
-import { GATE_PAGE_PATH } from "../src/lib/gate-page.js";
-import { NGINX_APT_PIN_PATH } from "../src/lib/nginx-org.js";
+import { GATE_PAGE_NAME, GATE_PAGE_PATH } from "../src/lib/gate-page.js";
+import { NGINX_APT_PIN_PATH, NGINX_LOG_DIR } from "../src/lib/nginx-org.js";
 import { loadSettings } from "../src/lib/settings.js";
 import {
   commandRun,
@@ -69,8 +75,8 @@ function machineOf(host, state) {
 /**
  * Runs apply, which must fail, then undo-apply, which must leave the
  * machine as apply found it. When apply got as far as installing nginx,
- * undo-apply leaves it, so the operator's purge of nginx, and a second
- * undo-apply, come first.
+ * undo-apply leaves it, so the operator's purge of nginx, then a second
+ * undo-apply, follow before the machine is compared.
  * @param {{host: object, state: object, settings: object}} validator
  *   The fake validator.
  * @param {string} failure  Part of the message apply must fail with.
@@ -112,7 +118,7 @@ async function failThenUndo(
   return { names, lines };
 }
 
-test("on a first install, a configuration nginx -t refuses leaves none of the files the run wrote for nginx, is kept in the tool's error log, and undo-apply leaves the machine as apply found it", async () => {
+test("on a first install, a configuration nginx -t refuses leaves none of the key check, nginx.conf and drop-in that the run wrote, is kept in the tool's error log, and once the operator purges nginx, undo-apply leaves the machine as apply found it", async () => {
   // The one nginx call to refuse, set once the fake's settings are known.
   let refused = "";
   const validator = freshValidator({
@@ -192,7 +198,7 @@ test("a repository file is on record from just before it's written, so one whose
   ]);
 });
 
-test("after a run that waited in vain for the certificate, undo-apply leaves the machine as apply found it", async () => {
+test("after a run that waited in vain for the certificate, and once the operator purges nginx, undo-apply leaves the machine as apply found it", async () => {
   const validator = freshValidator();
   const { host } = validator;
   const tlsGet = host.tlsGet;
@@ -200,14 +206,20 @@ test("after a run that waited in vain for the certificate, undo-apply leaves the
     target.path === GATE_PAGE_PATH
       ? { status: 503, body: "", certificate: {} }
       : tlsGet(target);
-  const { names } = await failThenUndo(validator, "No certificate in time");
+  const { names } = await failThenUndo(
+    validator,
+    `No certificate in time: ${GATE_PAGE_NAME} says http 503. ` +
+      `nginx writes why in ${NGINX_LOG_DIR}/error.log, and ` +
+      "x1-validator-private-rpc/docs/manual-domain-setup.md lists the " +
+      "usual causes.",
+  );
   assert.ok(
     names.includes("nginxConfigFile") && names.includes("nginxServiceEnabled"),
     names.join(", "),
   );
 });
 
-test("packages on record that apt never installed are skipped by undo-apply", async () => {
+test("undo-apply takes the packages on record that apt never installed off the record, and says that nginx isn't installed and how to purge what an apt remove may have left", async () => {
   const validator = freshValidator({
     respond: (call) =>
       call.command === "env" && call.args.includes("install")

@@ -12,15 +12,19 @@
  *   certificate and a request that gets no answer
  * - answers that aren't a hostname or an api key, with a pasted url's
  *   key kept out of the reason
- * - the real entry point's help
+ * - the real entry point's help, whose examples use each option it
+ *   lists, but help, and no other
  */
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { optionGaps } from "../../test/helpers/help-options.js";
 import { makeApiKey } from "../src/lib/api-key.js";
 import { maskSecret } from "../src/lib/mask-secret.js";
+import { oldestNode } from "../src/lib/node-version.js";
 import {
   checkingLine,
   inputProblem,
@@ -129,7 +133,7 @@ test("nginx's refusals, an rpc it can't reach, an rpc error and answers that are
     [
       () => ({ status: 403, body: "" }),
       0,
-      "nginx refused the key, with http 403: the key isn't one nginx holds.",
+      "nginx refused the key, with http 403: the key's hash isn't in nginx's list.",
     ],
     [
       (id) => (id > 2 ? { status: 429, body: "" } : slotAnswer(id)),
@@ -213,7 +217,7 @@ test("a name that doesn't resolve, a refused connection, an untrusted certificat
 test("answers that aren't a hostname or an api key are refused", () => {
   const key = makeApiKey();
   assert.equal(inputProblem(HOSTNAME, key), "");
-  // The whole url that url prints, pasted at the hostname prompt.
+  // A url that apply or add-api-key printed, pasted at the hostname prompt.
   const pasted = inputProblem(`https://${HOSTNAME}/${key}`, key);
   assert.match(pasted, /^That isn't a hostname such as x1-rpc\.example\.com/);
   assert.equal(pasted.includes(key), false);
@@ -233,7 +237,7 @@ test("the verdict's mark is green or red on a terminal", async () => {
   assert.equal(failed, `\x1b[31m✘\x1b[0m ${refused.judged.verdict}`);
 });
 
-test("the real entry point prints its help with exit code 0", () => {
+test("the real entry point prints its help with exit code 0, and the help's examples use each option it lists, but help, and no other", () => {
   const entry = fileURLToPath(
     new URL("../util/check-my-private-rpc/index.js", import.meta.url),
   );
@@ -241,7 +245,17 @@ test("the real entry point prints its help with exit code 0", () => {
     encoding: "utf8",
   });
   assert.equal(help.status, 0);
-  assert.ok(help.stdout.startsWith("Checks a private rpc's keyed url once"));
+  assert.ok(help.stdout.startsWith("Checks once that a private rpc's keyed"));
+  // Typed as the usage line says, from the project's folder, four levels
+  // up, it runs on the Node.js the project needs.
+  const command = `nvm exec ${oldestNode().major} node ${path.relative(path.resolve(entry, "../../../.."), entry)}`;
+  assert.ok(help.stdout.includes(`\nUsage: ${command} [options]\n`));
+  assert.ok(help.stdout.includes(`\n  ${command}\n`));
+  assert.match(
+    help.stdout,
+    /\nExamples:\n {2}\S[^]*check-my-private-rpc\/index\.js[^]*\n\nExit codes:\n {2}\S/,
+  );
+  assert.deepEqual(optionGaps(help.stdout), []);
   const refused = spawnSync(process.execPath, [entry, "--bogus"], {
     encoding: "utf8",
   });

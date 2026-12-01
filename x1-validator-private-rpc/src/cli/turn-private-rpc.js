@@ -8,7 +8,14 @@
  *   start script, and records the choice, so ensure stops putting the
  *   flag back and stops checking that the rpc is private. It asks first,
  *   unless given --yes, since the rpc is public after the validator's
- *   next start.
+ *   next start. It takes out only the word the tool adds, on the port
+ *   line. When the script still carries the flag elsewhere, it says the
+ *   flag stays. Otherwise it says that the rpc listens on every interface
+ *   from the validator's next start, unless the running validator lacks
+ *   the flag already, when a restart changes nothing. When private rpc is
+ *   off already, and the port line holds no word of the tool's, it
+ *   changes nothing and says so, adding that a flag stays when the script
+ *   still carries one.
  * - `turn-on-private-rpc` puts the flag back, and records that choice,
  *   so ensure keeps the flag in place again. apply's sixth stage does the
  *   same.
@@ -21,16 +28,19 @@
  * question, while it holds the start script's lock, and writes both
  * before it lets go. ensure holds the same lock while it decides about
  * the flag, so it can't put the flag back in between, and a flag it put
- * back while the question waited still comes out. When ensure holds the
- * lock, turn-off-private-rpc refuses and changes nothing.
+ * back while the question waited still comes out. When ensure or
+ * undo-apply holds the lock, turn-off-private-rpc refuses and changes
+ * nothing.
  * turn-on-private-rpc needs no lock, since it only adds the flag, as
  * ensure does. It records its choice before it changes the script, so a
  * scheduled ensure that runs between the two already follows it.
  */
 
+import { restartAfterFlagOut, scriptCarriesFlag } from "./checks.js";
 import { startScriptPathOf } from "./feature-paths.js";
 import {
   addPrivateRpc,
+  flagStaysNote,
   removePrivateRpc,
   RESTART_HOW,
 } from "./start-script.js";
@@ -66,8 +76,9 @@ function writeScript(host, scriptPath, text) {
  * @param {object} run  The run: host, settings, paths, log, prompts.
  * @returns {Promise<number>} The exit code: 1 when the operator said no.
  * @throws {Error} When ensure or undo-apply holds the start script's
- *   lock, before anything changes, since it could put the flag back
- *   after this command took it out.
+ *   lock, before anything changes. Each of them writes the start script
+ *   while it holds the lock, and ensure could put the flag back after
+ *   this command took it out.
  */
 export async function runTurnOffPrivateRpc(run) {
   const { host, paths, log, prompts } = run;
@@ -75,6 +86,14 @@ export async function runTurnOffPrivateRpc(run) {
   const { state, scriptPath, text } = readSwitch(run);
   const edit = removePrivateRpc(text, scriptPath);
   if (state.privateRpc === "off" && edit.changed === false) {
+    if (scriptCarriesFlag(host, scriptPath)) {
+      const note = flagStaysNote(scriptPath, "the tool");
+      log.info(
+        name,
+        `Private rpc is off already: ensure doesn't put --private-rpc back. But ${note}`,
+      );
+      return 0;
+    }
     log.info(name, "Private rpc is off already.");
     return 0;
   }
@@ -99,16 +118,24 @@ export async function runTurnOffPrivateRpc(run) {
       writeScript(host, current.scriptPath, removed.text);
     }
   });
+  if (scriptCarriesFlag(host, scriptPath)) {
+    const note = flagStaysNote(scriptPath, "the tool");
+    log.info(
+      name,
+      `Private rpc is off: ensure no longer puts --private-rpc back. But ${note}`,
+    );
+    return 0;
+  }
   log.info(
     name,
     `Private rpc is off: ${scriptPath} lacks --private-rpc, and ensure ` +
       "leaves it out until turn-on-private-rpc, or a later apply, puts it " +
       "back.",
   );
-  log.info(
-    name,
-    `The running validator keeps its rpc as it is until its next start. ${RESTART_HOW}`,
-  );
+  const restart = restartAfterFlagOut(host, scriptPath);
+  if (restart !== undefined && restart !== null) {
+    log.info(name, restart);
+  }
   return 0;
 }
 

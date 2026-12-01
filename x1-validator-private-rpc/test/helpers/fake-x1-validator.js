@@ -14,32 +14,37 @@
  * - apt installs nginx and its modules, which count as installed until
  *   nginx itself is purged, and nginx's log folder, which goes with it
  * - userdel removes the account nginx's package made
- * - systemctl masks and starts nginx
+ * - systemctl masks and starts nginx, and, as systemd does, refuses to
+ *   start, restart or enable it while it's masked
  * - ufw adds and deletes rules, skips one it holds, and overwrites one
  *   for the same port with another action, log setting or comment
  * - crontab keeps its table
  *
  * ufw is on, unless a scenario turns it off. Its status then lists no
  * rules, though it still holds them. A folder root makes with mode 0700
- * hides what it holds from the validator's account, as on a real system.
+ * hides its files from the fake's exists, as a real system hides them
+ * from the validator's account. readText, fileMode and modifiedAt still
+ * reach them.
  * nginx reads the list of the api keys' hashes where the settings put
  * it, as its map's include does, at each start, restart and reload, and
  * fails to start or reload while the list is missing. Once started, it
  * answers the gate page with ok, a key whose hash it read with the rpc's
  * health check, and any other path with a 403, with a certificate for
- * the hostname. A scenario changes the starting state.
+ * the hostname. A scenario changes the starting state, and a test may
+ * change the state later: with validatorRunning false, for one, nothing
+ * listens on the rpc port, as while the validator starts.
  */
 
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { featurePaths, homePath } from "../../src/cli/feature-paths.js";
-import { CHAT_ID_FILE, TOKEN_FILE } from "../../src/cli/telegram.js";
 import { API_KEY_PATTERN } from "../../src/lib/api-key.js";
 import { GATE_PAGE_PATH } from "../../src/lib/gate-page.js";
 import { hashApiKey } from "../../src/lib/key-hash-map.js";
 import {
   NGINX_LOG_DIR,
+  NGINX_PACKAGES,
   NGINX_UNIT,
   PINNED_FINGERPRINTS,
 } from "../../src/lib/nginx-org.js";
@@ -105,6 +110,7 @@ function startingState(changes = {}) {
     crontab: autopilotCrontab(),
     rpcAddress: "0.0.0.0",
     flagRunning: false,
+    validatorRunning: true,
     certificateDays: 89,
     tpm2: NO_TPM2,
     rootOnlyFolders: [],
@@ -256,13 +262,19 @@ function systemAnswer(line, state) {
     [
       "ss -ltnH ( sport = :8899 or sport = :8900 )",
       {
-        stdout: `LISTEN 0 1024 ${state.rpcAddress}:8899 0.0.0.0:*\nLISTEN 0 1024 ${state.rpcAddress}:8900 0.0.0.0:*\n`,
+        stdout:
+          state.validatorRunning === true
+            ? `LISTEN 0 1024 ${state.rpcAddress}:8899 0.0.0.0:*\nLISTEN 0 1024 ${state.rpcAddress}:8900 0.0.0.0:*\n`
+            : "",
       },
     ],
     [
       "ss -ltnpH sport = :8899",
       {
-        stdout: `LISTEN 0 1024 ${state.rpcAddress}:8899 0.0.0.0:* users:(("tachyon-validat",pid=4242,fd=50))\n`,
+        stdout:
+          state.validatorRunning === true
+            ? `LISTEN 0 1024 ${state.rpcAddress}:8899 0.0.0.0:* users:(("tachyon-validat",pid=4242,fd=50))\n`
+            : "",
       },
     ],
   ]);
@@ -345,6 +357,13 @@ function loadHashes(state, files) {
  * @returns {object|undefined}
  */
 function changeAnswer(call, line, state, files) {
+  /*-
+   * systemd refuses to start, restart or enable a masked unit, so a
+   * stage that forgets to unmask nginx first fails here too.
+   */
+  const unlessMasked = (refusal, answer) => () =>
+    state.masked === true ? { status: 1, stderr: `${refusal}\n` } : answer();
+  const maskedUnit = `Unit ${NGINX_UNIT} is masked.`;
   const systemctlVerbs = new Map([
     [
       "mask",
@@ -360,9 +379,13 @@ function changeAnswer(call, line, state, files) {
     ],
     [
       "enable",
-      () => {
-        state.enabled = true;
-      },
+      unlessMasked(
+        `Failed to enable unit: Unit file /etc/systemd/system/${NGINX_UNIT} is masked.`,
+        () => {
+          state.enabled = true;
+          return {};
+        },
+      ),
     ],
     [
       "disable",
@@ -378,8 +401,18 @@ function changeAnswer(call, line, state, files) {
         return {};
       },
     ],
-    ["start", () => loadHashes(state, files)],
-    ["restart", () => loadHashes(state, files)],
+    [
+      "start",
+      unlessMasked(`Failed to start ${NGINX_UNIT}: ${maskedUnit}`, () =>
+        loadHashes(state, files),
+      ),
+    ],
+    [
+      "restart",
+      unlessMasked(`Failed to restart ${NGINX_UNIT}: ${maskedUnit}`, () =>
+        loadHashes(state, files),
+      ),
+    ],
     [
       "reload",
       () =>
@@ -424,7 +457,7 @@ function gpgAnswer(call) {
  * Answers nginx's https paths the way the real nginx would.
  * @param {object} state  The machine's state.
  * @param {object} target  The request.
- * @param {(ms: number) => number} clock  The fake's clock.
+ * @param {() => number} clock  The fake's clock, in milliseconds.
  * @returns {Promise<object>}
  */
 async function nginxAnswer(state, target, clock) {
@@ -498,13 +531,15 @@ export function fakeX1Validator(scenario = {}) {
         ...(state.flagRunning === true ? ["--private-rpc"] : []),
       ].join("\0"),
     ],
+    // x1console's own names for its Telegram files, not the tool's
+    // constants, so a test sees the tool read the wrong file.
     ...(scenario.telegram === true
       ? [
           [
-            path.join(x1consoleDir, TOKEN_FILE),
+            path.join(x1consoleDir, "telegram_token.txt"),
             "123456:telegram-token-for-tests\n",
           ],
-          [path.join(x1consoleDir, CHAT_ID_FILE), "-1001\n"],
+          [path.join(x1consoleDir, "chat_id.txt"), "-1001\n"],
         ]
       : []),
     ...(scenario.files ?? []),
@@ -519,8 +554,11 @@ export function fakeX1Validator(scenario = {}) {
       packageAnswer(call, line, state, files) ??
       changeAnswer(call, line, state, files) ??
       gpgAnswer(call) ??
+      // dpkg knows nginx.org's three packages alone, so a question about
+      // any other name finds nothing installed, as on a validator.
       (call.command === "dpkg-query"
-        ? state.nginxInstalled === true
+        ? state.nginxInstalled === true &&
+          NGINX_PACKAGES.includes(call.args.at(-1))
           ? { stdout: "install ok installed 1.30.6-1~noble" }
           : { status: 1 }
         : undefined)

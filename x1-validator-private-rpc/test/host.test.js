@@ -9,7 +9,8 @@
  */
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import fs from "node:fs";
 import http from "node:http";
 import https from "node:https";
@@ -175,6 +176,29 @@ test("reads, writes and checks files, and makes temporary folders", () => {
   assert.equal(host.exists(folder), false);
 });
 
+test("names the programs that work in a folder or under it, and none for a folder that isn't there", async () => {
+  const host = testHost();
+  const folder = host.makeTempDir();
+  const inner = path.join(folder, "inner");
+  fs.mkdirSync(inner);
+  const other = host.makeTempDir();
+  const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], {
+    cwd: inner,
+    stdio: "ignore",
+  });
+  await once(child, "spawn");
+  try {
+    assert.ok(host.programsIn(folder).includes("node"));
+    assert.ok(host.programsIn(inner).includes("node"));
+    assert.deepEqual(host.programsIn(other), []);
+    assert.deepEqual(host.programsIn(path.join(folder, "missing")), []);
+  } finally {
+    child.kill();
+    host.removeUserTree(folder);
+    host.removeUserTree(other);
+  }
+});
+
 test("removes a folder of the account's own only once it's empty", () => {
   const host = testHost();
   const folder = path.join(makeTestTempFolder("host"), "keys");
@@ -232,11 +256,11 @@ test("reads an http answer as text", async () => {
   }
 });
 
-test("gives up on an http server that doesn't answer in time", async () => {
+test("gives up on an http server that doesn't answer in time, naming only its origin, never the path, which may hold a secret", async () => {
   const { server, url } = await startServer(() => {});
   try {
-    await assert.rejects(testHost().httpGet(url, 100), {
-      message: /No answer from .* in 100 ms/,
+    await assert.rejects(testHost().httpGet(`${url}/secret-path`, 100), {
+      message: /^No answer from http:\/\/127\.0\.0\.1:\d+ in 100 ms\.$/,
     });
   } finally {
     server.closeAllConnections();
@@ -283,7 +307,7 @@ test("writes, reads and removes files the tool's own account owns, and leaves a 
   assert.ok(path.isAbsolute(host.homeDir()));
 });
 
-test("posts json and reads the answer; a slow server times out by its origin alone", async () => {
+test("posts json and reads the answer; a slow server's timeout names only its origin, never the path, which may hold a token", async () => {
   let received = null;
   const { server, url } = await startServer((request, response) => {
     let body = "";
@@ -330,7 +354,7 @@ test("posts json and reads the answer; a slow server times out by its origin alo
   }
 });
 
-test("asks an https server under a hostname, and reads its certificate", async (t) => {
+test("asks an https server under a hostname, and reads its certificate; posts json to an https url over https", async (t) => {
   const folder = makeTestTempFolder("host-tls");
   const keyPath = path.join(folder, "key.pem");
   const certPath = path.join(folder, "cert.pem");
@@ -380,6 +404,12 @@ test("asks an https server under a hostname, and reads its certificate", async (
     await assert.rejects(testHost().tlsGet(target), {
       code: "DEPTH_ZERO_SELF_SIGNED_CERT",
     });
+    // postJson trusts only Node.js's own authorities, so refusing this
+    // certificate shows it spoke https to an https url, as Telegram's is.
+    await assert.rejects(
+      testHost().postJson(`https://127.0.0.1:${target.port}/`, {}, 2000),
+      { code: "DEPTH_ZERO_SELF_SIGNED_CERT" },
+    );
   } finally {
     server.close();
   }

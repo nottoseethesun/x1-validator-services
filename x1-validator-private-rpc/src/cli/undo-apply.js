@@ -3,14 +3,14 @@
  * @description
  * The `undo-apply` command, apply's counterpart. It reads apply's record,
  * app-data/what-apply-changed.json, and resets each setting apply changed
- * to its old value, newest first, until the machine is as apply found
- * it. Those settings are:
+ * to its old value, newest first, but leaves nginx installed, as below.
+ * Those settings are:
  *
  * - the cron lines and the tool's folders
  * - the git hook
  * - the start script's flag and backups
- * - nginx's service, files and certificates, the list of the api keys'
- *   hashes among the files
+ * - nginx's service and files, the list of the api keys' hashes among
+ *   the files
  * - the saved password, and the folders apply made for it and for the
  *   api keys' file
  * - the firewall rule
@@ -25,9 +25,11 @@
  * It never removes a package, since something else may need it. So while
  * nginx is installed, its packages stay on record, with its account,
  * nginx.org's repository and the mask, which keeps nginx's default site
- * from starting. A later apply then takes that nginx as its own. undo-apply
- * says what stays, and how the operator can purge nginx if they choose.
- * Once they have, a later undo-apply takes back the rest.
+ * from starting. A later apply refuses an installed nginx unless the
+ * record shows apply installed it. With these entries, a later apply
+ * takes that nginx as its own. undo-apply says what stays, and how the
+ * operator can purge nginx if they choose. Once they have, a later
+ * undo-apply takes back the rest.
  *
  * The api keys aren't in the record, since keys come and go through
  * add-api-key and remove-api-key. Before any step, undo-apply asks one
@@ -45,11 +47,18 @@
  *
  * It takes back only what apply did. The start script loses just the
  * word apply added, and never gets an old backup copied over a newer
- * x1console file. The hook goes only while it's still the tool's. A
- * folder apply made for its files goes only once nothing else is in it.
- * Root looks for a folder root made, since it may sit in a folder only
- * root can look into. A folder that goes whole, with what nginx or the
- * cron job wrote in it, goes only while the settings still put that
+ * x1console file. A flag apply didn't add stays, and undo-apply says so.
+ * One example is a flag turn-on-private-rpc added after an apply that
+ * stopped before its flag stage. After undo-apply's flag step, which
+ * takes out apply's word or finds it gone already, undo-apply reads the
+ * script again. A flag still there isn't apply's, since apply adds only
+ * that word, so it says that flag stays. Otherwise it says that the rpc
+ * listens on every interface from the validator's next start, unless the
+ * running validator lacks the flag already. The hook goes only while
+ * it's still the tool's. A folder apply made for its files goes only
+ * once nothing else is in it. Root looks for a folder root made, since
+ * it may sit in a folder only root can look into. A folder that goes
+ * whole, with what's in it, goes only while the settings still put that
  * folder there, so a damaged record can never aim a removal elsewhere.
  *
  * A step that fails, or that the operator declines, stays in the record.
@@ -63,10 +72,11 @@ import { mustSucceed } from "../lib/command-result.js";
 import { rootLooks } from "../lib/folders-to-make.js";
 import { NGINX_LOG_DIR, NGINX_PACKAGES, NGINX_UNIT } from "../lib/nginx-org.js";
 import { systemctl } from "../lib/systemd.js";
-import { hashedApiKeysPathOf } from "./feature-paths.js";
+import { restartAfterFlagOut, scriptCarriesFlag } from "./checks.js";
+import { hashedApiKeysPathOf, startScriptPathOf } from "./feature-paths.js";
 import { askSudoFirst, withApiKeysLock } from "./hashed-api-keys.js";
 import { isToolHook } from "./render-watchers.js";
-import { removePrivateRpc } from "./start-script.js";
+import { flagStaysNote, removePrivateRpc } from "./start-script.js";
 import { readState, withStartScriptLock, writeState } from "./state.js";
 import {
   oldValueOf,
@@ -77,8 +87,9 @@ import {
 
 /** The one question about the api keys, when apply saved the password. */
 export const KEYS_AND_PASSWORD_QUESTION =
-  "Delete every api key and the saved password? They go together, so a " +
-  "no keeps both. After a yes, a later apply makes a new key under a new " +
+  "Delete every api key and the saved password? The password opens " +
+  "nothing but the keys' records, so the two go together: a no keeps " +
+  "both. After a yes, a later apply makes a new key under a new " +
   "password, and every client needs a new url.";
 
 /** The one question about the api keys, when apply saved no password. */
@@ -104,8 +115,8 @@ function removeCronLine(host, line) {
 }
 
 /**
- * Removes a folder whole, with what nginx or the cron job wrote in it,
- * but only while the settings still put that folder there.
+ * Removes a folder whole, with what's in it, but only while the settings
+ * still put that folder there.
  * @param {(folder: string) => void} remove  Removes a folder whole.
  * @param {string} folder  The recorded folder.
  * @param {string[]} named  Where the settings put such folders now.
@@ -177,6 +188,44 @@ function removeFlag(host, scriptPath) {
 }
 
 /**
+ * What undo-apply says once its flag step is done. A flag still in the
+ * start script isn't apply's, since apply adds only the word the step
+ * takes out, so it stays, and the note says so. Otherwise it says that
+ * the rpc listens on every interface from the validator's next start,
+ * unless the running validator lacks the flag already.
+ * @param {object} host  The host.
+ * @param {string} scriptPath  The start script.
+ * @returns {string|null} The line, or null when a restart changes nothing.
+ */
+function afterFlagOut(host, scriptPath) {
+  if (scriptCarriesFlag(host, scriptPath)) {
+    return flagStaysNote(scriptPath, "apply");
+  }
+  return restartAfterFlagOut(host, scriptPath);
+}
+
+/**
+ * Says so when the start script carries a --private-rpc that apply didn't
+ * add, such as one turn-on-private-rpc added after an apply that stopped
+ * before its flag stage. undo-apply leaves it, so the validator's rpc
+ * stays private after its next start too.
+ * @param {object} run  The run.
+ * @param {Set<string>} names  The settings apply changed.
+ * @returns {string|null} The note, or null when apply added the flag, or
+ *   when the script lacks it or can't be read.
+ */
+function flagStays({ host, settings }, names) {
+  if (names.has("privateRpcFlag")) {
+    return null;
+  }
+  const homeDir = host.homeDir();
+  const scriptPath = startScriptPathOf(settings, homeDir);
+  return scriptCarriesFlag(host, scriptPath)
+    ? flagStaysNote(scriptPath, "apply")
+    : null;
+}
+
+/**
  * Removes one of the files apply wrote as root. After the drop-in it
  * reloads systemd, and after nginx.org's apt source it refreshes apt's
  * package lists, so nginx.org's lists go too.
@@ -204,14 +253,18 @@ async function removeRootFile(host, name, filePath) {
  * removes the rest.
  */
 export const NGINX_STAYS =
-  "nginx stays installed, with its two modules: undo-apply removes no " +
-  "package, since something else may need it. Its configuration in " +
+  "nginx stays installed, with its two modules, since undo-apply removes " +
+  "no package: something else may need them. Its configuration in " +
   "/etc/nginx, its certificates in /var/cache/nginx, its logs in " +
-  `${NGINX_LOG_DIR}, its account and nginx.org's repository stay too, and ` +
-  "a later apply takes this nginx as its own. If you want nginx gone, " +
-  `run sudo apt purge ${NGINX_PACKAGES.join(" ")}, after sudo apt-mark ` +
-  "unhold nginx if you hold it. Then run undo-apply again, which removes " +
-  "its account and nginx.org's repository.";
+  `${NGINX_LOG_DIR}, its account and nginx.org's apt repository stay too. ` +
+  `Its packages, its account, the repository and the mask on ${NGINX_UNIT} ` +
+  "stay listed in x1-validator-private-rpc/app-data/what-apply-changed.json. " +
+  "A later apply refuses an installed nginx unless that file shows apply " +
+  "installed it. With these entries, a later apply takes this nginx as its " +
+  "own, and reuses its certificate. If you want nginx gone, first run sudo " +
+  "apt-mark unhold nginx, if you hold it. Then run sudo apt purge " +
+  `${NGINX_PACKAGES.join(" ")}. Then run undo-apply again, which removes ` +
+  "nginx's account, nginx.org's repository and the mask.";
 
 /**
  * What undo-apply says when nginx is gone already at its package step. A
@@ -219,11 +272,10 @@ export const NGINX_STAYS =
  * certificates and its logs, which only a purge deletes.
  */
 export const NGINX_GONE_ALREADY =
-  "nginx isn't installed, so there's nothing to remove. If it was " +
-  "removed with apt remove, its configuration in /etc/nginx, its " +
-  `certificates in /var/cache/nginx and its logs in ${NGINX_LOG_DIR} may ` +
-  "still be there. If you want them gone, sudo apt purge nginx deletes " +
-  "them.";
+  "nginx isn't installed. If it was removed with apt remove rather than " +
+  "purged, its configuration in /etc/nginx, its certificates in " +
+  `/var/cache/nginx and its logs in ${NGINX_LOG_DIR} may still be there. ` +
+  "If you want them gone, sudo apt purge nginx deletes them.";
 
 /**
  * Tells whether a package is installed.
@@ -245,9 +297,7 @@ function isInstalled(host, name) {
  * @returns {string} The note.
  */
 function packageGone(name) {
-  return name === "nginx"
-    ? NGINX_GONE_ALREADY
-    : `${name} isn't installed, so there's nothing to remove.`;
+  return name === "nginx" ? NGINX_GONE_ALREADY : `${name} isn't installed.`;
 }
 
 /**
@@ -287,10 +337,12 @@ function removeAccount(host) {
  * @param {string} key  The setting.
  * @param {import("./what-apply-changed.js").Entry} entry  Its entry.
  * @returns {{what: string, declined?: boolean, keep?: boolean,
- *   note?: string, run?: () => (unknown|Promise<unknown>)}} The step,
- *   with `declined` for one the operator's answer keeps, and `keep` for
- *   a setting that stays: one this version of the tool can't reset, or
- *   one that stays with nginx while it's installed, which `note` says.
+ *   note?: string, after?: () => (string|null),
+ *   run?: () => (unknown|Promise<unknown>)}} The step, with `declined`
+ *   for one the operator's answer keeps, and `keep` for a setting that
+ *   stays: one this version of the tool can't reset, or one that stays
+ *   with nginx while it's installed, which `note` says. `after` gives a
+ *   line to print once it's done, or null for none.
  */
 function resetStep(context, key, entry) {
   const { host, settings, paths, keysKept } = context;
@@ -354,6 +406,7 @@ function resetStep(context, key, entry) {
         withStartScriptLock(host, paths.statePath, () =>
           removeFlag(host, target),
         ),
+      after: () => afterFlagOut(host, target),
     }),
     startScriptBackup: () => ({
       what: `remove ${target}`,
@@ -422,8 +475,10 @@ function resetStep(context, key, entry) {
           })
         : whileNginx(
             `the mask on ${NGINX_UNIT}`,
-            `${NGINX_UNIT} stays masked while nginx is installed, so its ` +
-              "default site can't start.",
+            `${NGINX_UNIT} stays masked while nginx is installed. With the ` +
+              "tool's files gone, a start of nginx would run the package's " +
+              "own configuration and its default site. The mask stops " +
+              "anything from starting it.",
             () => ({
               what: `unmask ${NGINX_UNIT}`,
               run: () => systemctl(host, ["unmask", NGINX_UNIT]),
@@ -484,6 +539,10 @@ async function runStep(run, step) {
       "undo-apply",
       typeof note === "string" ? note : `Done: ${step.what}.`,
     );
+    const after = step.after?.();
+    if (after !== undefined && after !== null) {
+      log.info("undo-apply", after);
+    }
     return "done";
   } catch (error) {
     log.problem("undo-apply", `Couldn't ${step.what}: ${error.message}`);
@@ -604,6 +663,10 @@ async function undoAll(run, filePath, fileThere) {
   }
   const stays = keysKept === true ? [filePath] : [];
   const { left, failed } = await runSteps(context, newestFirst, stays);
+  const flagNote = flagStays(run, names);
+  if (flagNote !== undefined && flagNote !== null) {
+    log.info("undo-apply", flagNote);
+  }
   if (left.size === 0) {
     host.removeUserTree(path.dirname(recordPath));
     log.info("undo-apply", "Everything apply did is undone.");
@@ -614,12 +677,29 @@ async function undoAll(run, filePath, fileThere) {
   const state = readState(host, paths.statePath);
   if (state !== undefined && state !== null) {
     state.setup = null;
+    /*-
+     * Unset, as on a first install, so that no ensure adds the flag
+     * before apply does. A later apply records the setup again at its
+     * fifth stage, which starts nginx, and from then on ensure acts on
+     * the choice. But apply adds the flag only at its sixth stage, and
+     * installs the cron job and the git hook that run ensure only at its
+     * seventh. Say undo-apply left the choice on, and that later apply
+     * stopped between its fifth and sixth stages. An ensure run by hand
+     * would then add the flag. When apply ran again, it would find that
+     * flag and record it as found, not as its own change. The next
+     * undo-apply takes back only apply's changes, so it would leave the
+     * flag, and the rpc would stay private after the validator's next
+     * start.
+     */
+    state.privateRpc = "";
     writeState(host, paths.statePath, state);
   }
   log.info(
     "undo-apply",
     `The steps above that failed, were skipped or were kept stay in ${recordPath}. ` +
-      "Running undo-apply again retries them.",
+      "Running undo-apply again retries those that failed or were skipped. " +
+      "Any kept while nginx is installed go at the first run after you " +
+      "purge nginx.",
   );
   return failed === true ? 1 : 0;
 }

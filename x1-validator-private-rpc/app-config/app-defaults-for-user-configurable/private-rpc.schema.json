@@ -118,7 +118,7 @@
       "maximum": 20
     },
     "websocketIdleTimeoutSeconds": {
-      "description": "How long a quiet websocket subscription stays open: nginx's proxy_read_timeout.",
+      "description": "How long a quiet websocket subscription stays open: nginx's proxy_read_timeout, the longest nginx waits for the rpc to send anything on a keyed request. So it also limits an http request: one the rpc takes longer than that to start answering gets 504 Gateway Time-out.",
       "type": "integer",
       "minimum": 1,
       "maximum": 86400
@@ -148,13 +148,13 @@
       "maximum": 1440
     },
     "rateLimitRequestsPerSecond": {
-      "description": "How many keyed requests a second nginx forwards to the rpc, all keys' together. It also lets a burst of as many more through at once, and answers the rest 429 Too Many Requests. The shipped value is half of the 40 requests a second that Moralis's entry plan, Starter, allows an api key.",
+      "description": "How many keyed requests a second nginx forwards to the rpc, all keys' together. It also lets a burst of as many more through at once, and answers the rest 429 Too Many Requests. The shipped value is half of the 40 requests a second that Moralis, a commercial rpc provider, allows an api key on its entry plan, Starter.",
       "type": "integer",
       "minimum": 1,
       "maximum": 10000
     },
     "requestTimeoutSeconds": {
-      "description": "The time limit of each request the tool makes. The nginx upgrade check also waits this long for nginx or systemd to change.",
+      "description": "The time limit of each request the tool makes. validate-nginx-upgrade, the first install step, which tests that an apt upgrade of nginx keeps the keyed url working, also waits this long for nginx or systemd to change.",
       "type": "integer",
       "minimum": 1,
       "maximum": 120
@@ -166,13 +166,13 @@
       "maximum": 5
     },
     "gatePollMs": {
-      "description": "How long apply waits between two looks at /x1-rpc-gate, nginx's page for the tool's own checks, while it waits for nginx's certificate, and between two rounds of its test requests through nginx after a reload.",
+      "description": "How long apply waits between two looks at /x1-rpc-gate, nginx's page for the tool's own checks, while it waits for nginx's certificate. After a reload, it's also the wait between two rounds of apply's test requests through nginx.",
       "type": "integer",
       "minimum": 100,
       "maximum": 10000
     },
     "upgradeCheckPollMs": {
-      "description": "How long util/validate-nginx-upgrade waits between two looks at nginx or systemd, while it waits for a change.",
+      "description": "How long validate-nginx-upgrade waits between two looks at nginx or systemd, while it waits for a change.",
       "type": "integer",
       "minimum": 50,
       "maximum": 5000
@@ -202,13 +202,12 @@
       "maximum": 500000
     },
     "apiKeyCountCheckHours": {
-      "description": "How often, in hours, a cron job checks that nginx holds at least one api key.",
+      "description": "How often, in hours, a cron job checks that nginx's list of the api keys' hashes isn't empty: 1, 2, 3, 4, 6, 8, 12 or 24. The job runs at each hour of the validator's clock that is a multiple of this number, counting from midnight, so only a number that divides 24 keeps the gaps equal across midnight.",
       "type": "integer",
-      "minimum": 1,
-      "maximum": 24
+      "enum": [1, 2, 3, 4, 6, 8, 12, 24]
     },
     "checkQueryCount": {
-      "description": "How many queries check-my-private-rpc sends through the keyed url, one right after another.",
+      "description": "How many queries check-my-private-rpc, the standalone tool that tests the keyed url as a client would, sends through the keyed url, one right after another.",
       "type": "integer",
       "minimum": 1,
       "maximum": 50
@@ -216,7 +215,7 @@
   },
   "$defs": {
     "systemPath": {
-      "description": "An absolute path of letters, digits, dots, dashes, underscores and slashes, safe to write into shell scripts, systemd units and nginx's configuration.",
+      "description": "An absolute path of letters, digits, dots, dashes, underscores and slashes alone, since the tool writes it into shell scripts, systemd units and nginx's configuration, where another character could change what a line means.",
       "type": "string",
       "pattern": "^/[A-Za-z0-9._/-]+$"
     },
@@ -226,7 +225,7 @@
       "pattern": "^(/|~/)[A-Za-z0-9._/-]+$"
     },
     "httpsUrl": {
-      "description": "An https url, safe to write into nginx's configuration.",
+      "description": "An https url of letters, digits, dots, colons, slashes, underscores, tildes and dashes alone, since the tool writes it into nginx's configuration, where another character could change what a line means.",
       "type": "string",
       "pattern": "^https://[A-Za-z0-9.:/_~-]+$"
     }

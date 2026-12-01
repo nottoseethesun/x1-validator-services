@@ -9,21 +9,27 @@
  *   comes out of the start script, so a change an x1console update made
  *   since stays. nginx stays installed, and its packages, account,
  *   repository and mask stay on record, until the operator purges nginx
- *   and runs undo-apply again, which leaves the machine as apply found it.
+ *   and runs undo-apply again, which leaves the machine as apply found
+ *   it. What it says about restarting the validator is tested in
+ *   turn-private-rpc.test.js, beside turn-off-private-rpc's.
  * - a folder that was there keeps its mode and stays
  * - nginx.org's keyring that was there stays
  * - a folder stays when the settings moved it, or when it holds files
  *   apply didn't make
+ * - nginx's certificates stay, since apply records the folder nginx -t
+ *   made as found
  * - after apply --acme-staging with every setting changed and the
- *   password saved, the files are as apply found them, and undo-apply
- *   used each configured path and never a shipped one
+ *   password saved, and once the operator purges nginx, the files are as
+ *   apply found them, and undo-apply used each configured path and never
+ *   a shipped one
  * - every folder apply made for the saved password goes, however many
  *   were missing, and inside a folder only root can look into, one apply
  *   made goes while one that was there stays
  * - the dry run changes nothing
  * - a step that fails stays recorded, and a second undo-apply retries it
  * - while another command holds the start script's lock, the flag stays
- *   recorded, and a second undo-apply takes it out
+ *   recorded, and isn't called one apply didn't add, and a second
+ *   undo-apply takes it out
  * - a setting this version can't reset stays recorded
  * - with nothing recorded, there's nothing to do
  */
@@ -40,6 +46,7 @@ import {
   gitHookPathOf,
   hashedApiKeysPathOf,
 } from "../src/cli/feature-paths.js";
+import { flagStaysNote } from "../src/cli/start-script.js";
 import { lockStartScript, START_SCRIPT_LOCKED } from "../src/cli/state.js";
 import { NGINX_STAYS, runUndoApply } from "../src/cli/undo-apply.js";
 import {
@@ -219,12 +226,6 @@ test("undoes everything apply did, newest first, but leaves nginx installed, wit
     lines[0],
     `[undo-apply] Done: deleted every api key, with ${keysFile}.`,
   );
-  assert.ok(
-    host.calls.some(
-      (call) =>
-        call.kind === "removeRootTree" && call.path === settings.acmeStatePath,
-    ),
-  );
   const later = host.calls.slice(from);
   const sourceGone = later.findIndex(
     (call) =>
@@ -252,6 +253,35 @@ test("undoes everything apply did, newest first, but leaves nginx installed, wit
     second.lines.at(-1),
     "[undo-apply] Everything apply did is undone.",
   );
+});
+
+test("nginx's certificates stay: apply records the folder nginx -t made as found, and undo-apply leaves it", async () => {
+  const settings = loadSettings(
+    copyShippedConfig(JSON.stringify({ hostname: HOSTNAME })).configDir,
+  );
+  const folder = settings.acmeStatePath;
+  let host = null;
+  // nginx -t makes the certificates' folder, as nginx's ACME module does.
+  const respond = (call) => {
+    if (call.command === "nginx" && call.args[0] === "-t") {
+      for (let f = folder; f !== path.dirname(f); f = path.dirname(f)) {
+        host.files.set(f, "");
+      }
+    }
+    return undefined;
+  };
+  ({ host } = fakeX1Validator({ settings, respond }));
+  const applying = commandRun(host, settings, {
+    prompts: scriptedPrompts({ passwords: [PASSWORD, PASSWORD] }),
+    options: { yes: false, dryRun: false, acmeStaging: false },
+  });
+  assert.equal(await runApply(applying), 0, applying.lines.join("\n"));
+  const record = readRecord(host, featurePaths().whatApplyChangedPath);
+  const entry = record.get(`acmeStateFolder:${folder}`);
+  assert.equal(entry.applyChangedThisFromItsPreviousValue, false);
+  const { code, lines } = await undoApply(host, settings);
+  assert.equal(code, 0, lines.join("\n"));
+  assert.equal(host.files.has(folder), true);
 });
 
 test("a folder that was there keeps its mode and stays", async () => {
@@ -283,7 +313,7 @@ test("a folder that was there keeps its mode and stays", async () => {
   assert.equal(host.files.has(settings.passwordCredentialPath), false);
 });
 
-test("nginx.org's keyring that was there before apply stays, while the files apply wrote go", async () => {
+test("nginx.org's keyring that was there before apply stays, while the files apply wrote go once the operator purges nginx", async () => {
   const theirs = "the operator's keyring";
   const { host, settings } = await appliedValidator({
     files: new Map([[NGINX_KEYRING_PATH, theirs]]),
@@ -361,7 +391,7 @@ test("a folder stays when the settings moved it, or when others use it", async (
   );
 });
 
-test("after apply --acme-staging with every setting changed and the password saved, undo-apply leaves the files as apply found them, using each configured path and never a shipped one", async () => {
+test("after apply --acme-staging with every setting changed and the password saved, and once the operator purges nginx, undo-apply leaves the files as apply found them, using each configured path and never a shipped one", async () => {
   const { shipped, changed } = shippedAndChangedSettings();
   const scenario = { settings: { ...changed, hostname: HOSTNAME } };
   // A fresh fake holds the files as apply finds them.
@@ -423,7 +453,7 @@ test("inside a folder only root can look into, undo-apply removes the folder app
   }
 });
 
-test("a later apply keeps the first one's old values, replaces its own hook and cron lines, and undo-apply removes all it made", async () => {
+test("a later apply keeps the first one's old values, replaces its own hook and cron lines, and once the operator purges nginx, undo-apply removes all it made", async () => {
   const { host, state, settings, scriptPath } = await appliedValidator();
   const hookPath = gitHookPathOf(settings, HOME);
   await host.sleep(1000);
@@ -520,7 +550,7 @@ test("a step that fails stays recorded, and a second undo-apply retries it", asy
   assert.ok(state.ufwRules.includes(HTTPS_RULE));
   assert.equal(
     first.lines.at(-1),
-    `[undo-apply] The steps above that failed, were skipped or were kept stay in ${featurePaths().whatApplyChangedPath}. Running undo-apply again retries them.`,
+    `[undo-apply] The steps above that failed, were skipped or were kept stay in ${featurePaths().whatApplyChangedPath}. Running undo-apply again retries those that failed or were skipped. Any kept while nginx is installed go at the first run after you purge nginx.`,
   );
   ufwWorks = true;
   const second = await undoApply(host, settings);
@@ -540,6 +570,10 @@ test("while another command holds the start script's lock, the flag stays on rec
   );
   assert.match(host.files.get(scriptPath), / --private-rpc \\$/m);
   assert.ok(targetsNamed(host, "privateRpcFlag").includes(scriptPath));
+  // The flag that stays is apply's, so it isn't called one apply didn't add.
+  const note = flagStaysNote(scriptPath, "apply");
+  const disowned = first.lines.includes(`[undo-apply] ${note}`);
+  assert.equal(disowned, false, first.lines.join("\n"));
   const second = await undoApply(host, settings);
   assert.equal(second.code, 0, second.lines.join("\n"));
   assert.equal(host.files.get(scriptPath), fixtureScript());

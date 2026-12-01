@@ -1,7 +1,7 @@
 /**
  * @file scripts/lint-targets.js
  * @description
- * The file lists the gates share. ESLint, Prettier for JavaScript, the
+ * The file lists the checks share. ESLint, Prettier for JavaScript, the
  * security pass, the secret scan, Markdown lint, the dead-code checks,
  * the test runner and the coverage report take their lists from here.
  * Prettier's json and yaml globs are in scripts/_gate-stages.js, and
@@ -9,10 +9,13 @@
  *
  * The project is a set of features, each in a sub-directory of its own
  * with `src/`, `test/` and, when it has standalone tools, `util/`. Every
- * list below is built from FEATURES, so a new feature joins every gate by
- * being named there. A feature's entry points are the files directly in
- * its `src/` and its `util/` tools. The modules they load sit in folders
- * under `src/`.
+ * list below that covers a feature's files is built from FEATURES, so a
+ * new feature joins every check by being named there. It also needs a
+ * `test/code-fuzzing.json` of its own that lists at least one
+ * code-fuzzing change, or the gate fails: test/code-fuzzing.test.js
+ * checks each feature's list. A feature's entry points are the files
+ * directly in its `src/` and its `util/` tools. The modules they load sit
+ * in folders under `src/`.
  */
 
 /**
@@ -47,8 +50,9 @@ export const ENTRY_POINT_GLOBS = ENTRY_POINT_PLACES.map(
 
 /**
  * Folders of files a feature installs into another program instead of
- * importing: the njs modules nginx runs. No entry point loads them, but
- * tests do, and their own lint block knows they run in njs, not Node.js.
+ * importing: JavaScript files that nginx runs through its njs module. No
+ * entry point loads them, but tests do, and their own lint block knows
+ * they run in njs, not Node.js.
  * @type {string[]}
  */
 export const INSTALLED_FOLDERS = FEATURES.map(
@@ -90,16 +94,14 @@ export const TEST_JS_TARGETS = TEST_FOLDERS.map(
 );
 
 /**
- * JavaScript files that only ever run in the full gate, on Node.js 22.13
- * or newer: the tests of the project's own tooling, the lint rules, and
- * the tools' configuration files. Everything else also runs on Node.js
- * 20.0.0, on the validator or in the gate's tests-only mode.
+ * The scripts of the gate's code-fuzzing stage. They use Node.js's
+ * module.registerHooks, which Node.js still marks experimental.
  * @type {string[]}
  */
-export const FULL_GATE_ONLY_TARGETS = [
-  "test/**/*.js",
-  "eslint-rules/**/*.js",
-  "*.config.js",
+export const CODE_FUZZING_TARGETS = [
+  "scripts/_code-fuzzing.js",
+  "scripts/check-code-fuzzing.js",
+  "scripts/try-code-fuzzing.js",
 ];
 
 /**

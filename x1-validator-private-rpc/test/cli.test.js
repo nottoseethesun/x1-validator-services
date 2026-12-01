@@ -1,20 +1,31 @@
 /**
  * @file x1-validator-private-rpc/test/cli.test.js
  * @description
- * Tests the tool's command-line program: its help, its version, its
- * refusal of what it doesn't accept, and its commands, each run with its
- * options on stand-ins, a failure exiting 1 with its reason, and the
- * disclaimer before each run that can change the system. Most tests
- * parse argument lists through a program built in the test, with
- * commander's exits turned into exceptions and its output caught. The
- * last two run the real entry point as a child process, the way a person
- * runs it.
+ * Tests the tool's command-line program:
+ *
+ * - its help and each command's, with their examples, which use each
+ *   option the help lists, but help and version, and only options of the
+ *   command they run
+ * - the commands doc's tables, which must name each command and
+ *   standalone tool, and each option a command declares, and no other
+ * - its version, and its refusal of what it doesn't accept
+ * - its commands, each run with its options on stand-ins, a failure
+ *   exiting 1 with its reason, and the disclaimer before each run that
+ *   can change the system, but for ensure's, which cron and the tool's
+ *   git hook run with nobody at the terminal
+ *
+ * Most tests parse argument lists through a program built in the test,
+ * with commander's exits turned into exceptions and its output caught.
+ * Two run the real entry point as a child process, the way a person runs
+ * it.
  */
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { listedOptions, optionGaps } from "../../test/helpers/help-options.js";
 import { featurePaths } from "../src/cli/feature-paths.js";
 import { createLog } from "../src/cli/log.js";
 import {
@@ -74,6 +85,8 @@ test("help opens with what the tool is for and ends with the exit codes", () => 
   assert.ok(help.startsWith("Makes an X1 validator's rpc private, puts it"));
   assert.match(help, /-h, --help +print this help and exit/);
   assert.match(help, /-v, --version +print the version and exit/);
+  assert.match(help, /Each command's --help gives its options and examples/);
+  assert.match(help, /\nExamples:\n {2}x1-validator-private-rpc \S/);
   assert.ok(help.endsWith(`${EXIT_CODES}\n`), help);
   for (const command of [
     "apply",
@@ -87,6 +100,93 @@ test("help opens with what the tool is for and ends with the exit codes", () => 
     "ensure-there-is-at-least-one-rpc-api-key",
   ]) {
     assert.match(help, new RegExp(`^  ${command}\\b`, "m"), command);
+  }
+});
+
+test("each command's help gives its own examples, and ends with the exit codes", () => {
+  const names = buildProgram().commands.map((command) => command.name());
+  assert.equal(names.length, 9);
+  for (const name of names) {
+    const { program, out } = testProgram();
+    assert.throws(() => program.parse(["node", "cli", name, "--help"]), {
+      code: "commander.helpDisplayed",
+    });
+    const help = out();
+    assert.match(
+      help,
+      new RegExp(`^Usage: x1-validator-private-rpc ${name}\\b`, "m"),
+    );
+    assert.match(
+      help,
+      new RegExp(`\\nExamples:\\n {2}x1-validator-private-rpc ${name}\\b`),
+      name,
+    );
+    assert.ok(help.endsWith(`${EXIT_CODES}\n`), name);
+  }
+});
+
+/**
+ * Prints the help of the tool, or of one of its commands, through a
+ * program built in the test.
+ * @param {string[]} command  The command's name, or nothing for the
+ *   tool's own help.
+ * @returns {string} The help.
+ */
+function printedHelp(command) {
+  const { program, out } = testProgram();
+  assert.throws(() => program.parse(["node", "cli", ...command, "--help"]), {
+    code: "commander.helpDisplayed",
+  });
+  return out();
+}
+
+test("the examples in the tool's help and each command's use every option the help lists, but help and version, and only options of the command they run", () => {
+  const helps = new Map(
+    buildProgram().commands.map((command) => [
+      command.name(),
+      printedHelp([command.name()]),
+    ]),
+  );
+  for (const [name, help] of helps) {
+    assert.deepEqual(optionGaps(help), [], name);
+  }
+  // An example in the tool's help runs a command, with the command's options.
+  const toolHelp = printedHelp([]);
+  assert.deepEqual(
+    optionGaps(toolHelp, {
+      listedFor: (command) =>
+        listedOptions(helps.get(command.split(" ")[1]) ?? toolHelp).flat(),
+    }),
+    [],
+  );
+});
+
+test("the commands doc has a row for each command and standalone tool, naming each option a command declares and no other", () => {
+  const doc = fs.readFileSync(
+    new URL("../docs/project-commands.md", import.meta.url),
+    "utf8",
+  );
+  const rows = new Map(
+    [...doc.matchAll(/^\| `([\w-]+)` \| ([^|]*) \|/gm)].map((row) => [
+      row[1],
+      row[2].match(/(?<![\w-])--?[a-z][\w-]*/g) ?? [],
+    ]),
+  );
+  const { commands } = buildProgram();
+  const tools = fs.readdirSync(new URL("../util/", import.meta.url));
+  assert.deepEqual(
+    [...rows.keys()].sort(),
+    [...commands.map((command) => command.name()), ...tools].sort(),
+  );
+  for (const command of commands) {
+    const flags = command.options
+      .flatMap((option) => [option.long, option.short])
+      .filter((flag) => flag !== undefined && flag !== null);
+    assert.deepEqual(
+      [...rows.get(command.name())].sort(),
+      flags.sort(),
+      command.name(),
+    );
   }
 });
 
@@ -178,7 +278,7 @@ function standInMakers(host, settings, refusal = "") {
   return { makers, out, err, code: () => code, shown: () => shown };
 }
 
-test("each run that can change the system shows the disclaimer first, and a refusal stops it with nothing done", async () => {
+test("each run that can change the system, but for ensure's, shows the disclaimer first, and a refusal stops it with nothing done", async () => {
   const settings = loadSettings(
     copyShippedConfig('{"hostname": "x1-rpc.example.com"}').configDir,
   );

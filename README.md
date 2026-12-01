@@ -3,28 +3,31 @@
 ![An android in a formal black tuxedo with a bow tie, glowing blue eyes, and visible cybernetic facial and neck components stands in a dark high-tech room lit by blue neon. Holographic panels surround him showing a blockchain overview (network value $2.48B, transactions, block height), a network growth chart at +42.6%, and API key security details, with large text reading “Your X1 Validator Services Butler” beside a prominent X1 logo.](./assets/images/x1-validator-services-butler_1280-640.jpeg "X1 Validator Services Banner")
 
 [![Lint (JS+MD)](https://img.shields.io/github/actions/workflow/status/nottoseethesun/x1-validator-services/ci.yml?branch=main&label=lint)](https://github.com/nottoseethesun/x1-validator-services/actions/workflows/ci.yml)
-[![Tests (Node 20.0.0/22/24)](https://img.shields.io/github/actions/workflow/status/nottoseethesun/x1-validator-services/ci.yml?branch=main&label=tests)](https://github.com/nottoseethesun/x1-validator-services/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/github/actions/workflow/status/nottoseethesun/x1-validator-services/ci.yml?branch=main&label=tests)](https://github.com/nottoseethesun/x1-validator-services/actions/workflows/ci.yml)
 [![Security Audit](https://img.shields.io/github/actions/workflow/status/nottoseethesun/x1-validator-services/security-audit.yml?branch=main&label=security)](https://github.com/nottoseethesun/x1-validator-services/actions/workflows/security-audit.yml)
 
 ## Overview
 
-X1 Validator Services holds features whose code runs on an X1 validator itself. The first, x1-validator-private-rpc, makes the validator's rpc private and puts it behind an https url that carries an api key.
+X1 Validator Services holds features: tools whose code runs on an X1 validator itself, each in a folder of its own, with a README that gives its install steps and use. The first, x1-validator-private-rpc, is a command-line tool that makes the validator's rpc private and puts it behind an https url that carries an api key.
 
 ## Install
 
-Run every `npm` command from this directory, the project root. All features share its single `node_modules`.
+Install the code once, then each feature you want. Run every `npm` command from the project root, the folder the clone below makes: all features share its single `node_modules`.
 
 ### Get the Code
+
+The project needs Node.js 24 or newer, while `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts on Node.js 20.0.0. `x1console` installs that one with `nvm`, the Node.js version manager, which holds several versions side by side. So the steps below add the newest Node.js 24 with `nvm install 24`: of the two long-term-support majors CI tests, 24 and 26, the older one, since a validator can't always move to the newest at once. `nvm install` leaves 20.0.0 the default, the one each new login finds first on its PATH. So the commands these docs give start Node.js and `npm` through `nvm exec 24`, which runs them on Node.js 24. `npm ci` installs the packages the project runs on, into `node_modules`.
 
 On the validator, as the validator's account:
 
 ```bash
 git clone https://github.com/nottoseethesun/x1-validator-services.git ~/x1-validator-services
 cd ~/x1-validator-services
-npm ci --omit=dev --ignore-scripts
+nvm install 24
+nvm exec 24 npm ci --omit=dev --ignore-scripts
 ```
 
-`--omit=dev` leaves out the development tools, and `--ignore-scripts` skips the `prepare` script, which installs the pre-commit hook, a development tool.
+`--omit=dev` leaves out the development tools, and `--ignore-scripts` skips the `prepare` script, which only a development machine needs: it installs a `git` hook that runs the lint, `npm run lint`, before each commit.
 
 ### Each Feature
 
@@ -34,7 +37,7 @@ Each feature's own steps are in its README:
 
 ### Credentials
 
-Credentials that belong to your install go in `.env`, in the project root, which `git` ignores. Start from the example, and keep the file readable only by you:
+Some features take a credential, which their README names. Credentials go in `.env`, a file in the project root that `git` ignores. Start from the example, and keep the file readable only by you:
 
 ```bash
 cp .env.example .env && chmod 600 .env
@@ -44,16 +47,20 @@ Fill it in with an editor rather than with `echo`, which would leave the secret 
 
 ### Cronitor Alerts
 
-Some features check in with [Cronitor](https://cronitor.io), which alerts you when the check-ins stop. One account serves every feature. Set it up once:
+Some features run on a schedule, and at the end of each run send [Cronitor](https://cronitor.io) a check-in, a short web request. Cronitor alerts you when the check-ins stop, so a schedule that broke doesn't go unnoticed. Cronitor watches each feature's check-ins with a monitor, which that feature's README says how to create. One account serves every feature. Set it up once:
 
 1. Create a Cronitor account.
 2. In Cronitor, open Settings → Alerts, and edit the notification list your monitors use, usually the default one. Add a Telegram notification, and follow Cronitor's prompts to link your chat.
 
-Cronitor uses its own Telegram bot, so its alerts arrive in a different chat from `x1console`'s. Each feature's README says which monitor to create.
+Cronitor uses its own Telegram bot, so its alerts arrive in a different chat from `x1console`'s.
 
 ## Development
 
-For how the project is checked and tested, see **[`docs/engineering.md`](docs/engineering.md)**: the gate, the file lists, the tests' rules, the LXD system test and CI.
+`engines`, `>=24`, in `package.json`, gives the project's range of Node.js versions, and every script behind the `npm` commands checks for at least 24.
+
+On a development machine, install with `npm ci`, which also sets up the `git` pre-commit hook.
+
+For how the project is checked and tested, see **[`docs/engineering.md`](docs/engineering.md)**: the checks that must pass before every commit, the lists of files they read, the tests' rules, CI, and the system test, which runs a feature in an LXD container.
 
 For every `npm` command, what it does, which flags it takes, and a line you can copy, see **[`docs/npm-project-commands.md`](docs/npm-project-commands.md)**.
 

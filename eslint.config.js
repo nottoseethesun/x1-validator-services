@@ -3,7 +3,7 @@
  * @description
  * The main lint rules for every JavaScript file the gate checks, as an
  * ESLint flat configuration. The files come from scripts/lint-targets.js,
- * the list every gate shares.
+ * the lists every check shares.
  *
  * ESLint's recommended rules catch common bugs. On top of them sit the
  * project's limits, from LP Ranger's conventions: cyclomatic complexity
@@ -12,9 +12,7 @@
  * `Math.random()`, no classes, no imports inside functions and no
  * re-exports. eslint-plugin-n fails an import that doesn't resolve, and
  * any Node.js api or syntax newer than the oldest version `engines` in
- * package.json allows, which is the validator's Node.js 20.0.0. Files
- * that only ever run in the full gate, on Node.js 22.13 or newer, are
- * checked against Node.js 22.13 instead.
+ * package.json allows, the oldest Node.js the project supports.
  *
  * The security rules run in a pass of their own, eslint-security.config
  * .js. Their plugins are registered here too, so a one-line exception
@@ -30,7 +28,7 @@ import securityPlugin from "eslint-plugin-security";
 import globals from "globals";
 import noSecretLogging from "./eslint-rules/no-secret-logging.js";
 import {
-  FULL_GATE_ONLY_TARGETS,
+  CODE_FUZZING_TARGETS,
   INSTALLED_GLOBS,
   JS_TARGETS,
   TEST_JS_TARGETS,
@@ -98,7 +96,7 @@ const SHARED_RULES = {
 
 export default [
   {
-    ignores: ["node_modules/**", "tmp/**", "project-kickoff-documents/**"],
+    ignores: ["node_modules/**", "tmp/**"],
   },
   {
     files: JS_TARGETS,
@@ -133,13 +131,25 @@ export default [
     },
   },
   {
-    files: FULL_GATE_ONLY_TARGETS,
-    settings: { n: { version: ">=22.13.0" } },
+    /*-
+     * Code-fuzzing changes a module's text as Node.js loads it, which
+     * only module.registerHooks does in the process that runs the tests.
+     * Every Node.js the project supports has it, but marks it
+     * experimental, which the lint would otherwise refuse.
+     */
+    files: CODE_FUZZING_TARGETS,
+    rules: {
+      "n/no-unsupported-features/node-builtins": [
+        "error",
+        { ignores: ["module.registerHooks"] },
+      ],
+    },
   },
   {
     /*-
-     * The njs modules run inside nginx, not Node.js, so Node.js's version
-     * rules don't apply. njs supplies its own globals.
+     * The installed files run inside nginx, through its njs module, not
+     * in Node.js, so Node.js's version rules don't apply. njs supplies its
+     * own globals.
      */
     files: INSTALLED_GLOBS,
     languageOptions: {
