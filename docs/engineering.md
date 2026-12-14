@@ -1,6 +1,6 @@
 # X1 Validator Services — Engineering Reference
 
-X1 Validator Services holds features, tools whose code runs on an X1 validator, each in a folder of its own. This is the reference for the engineering they share. The gate, `npm run check`, runs the checks that must pass before every commit. This doc covers the gate and each of its checks, the lists of files the checks read, and the rules every test follows. It also covers the scripts behind the `npm` commands, CI, and the system test, which runs a feature on a real system in an LXD container. The project needs Node.js 24 or newer, as [Node.js Versions](#nodejs-versions) explains.
+X1 Validator Services holds features, tools whose code runs on an X1 validator, each in a folder of its own. This is the reference for the engineering they share. The gate, `npm run check`, runs the checks that must pass before every commit. This doc covers the gate and each of its checks, the lists of files the checks read, and the rules every test follows. It also covers the scripts behind the `npm` commands, the `npm` that installs the project's packages, CI, and the system test, which runs a feature on a real system in an LXD container. The project needs Node.js 24 or newer, as [Node.js Versions](#nodejs-versions) explains.
 
 Each feature's own design is in its folder. For x1-validator-private-rpc, read [`architecture.md`](../x1-validator-private-rpc/docs/architecture.md), then [`engineering.md`](../x1-validator-private-rpc/docs/engineering.md).
 
@@ -26,6 +26,7 @@ Other references:
 - [Code-Fuzzing](#code-fuzzing)
 - [The System Test](#the-system-test)
 - [The Scripts' Command Lines](#the-scripts-command-lines)
+- [`npm` 12](#npm-12)
 - [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci)
 
 ---
@@ -72,7 +73,7 @@ Every stage but the tests, the coverage verdict and code-fuzzing is written down
 
 ### Node.js Versions
 
-The whole project, its features and its tools, supports one range of Node.js versions: 24 or newer, as `engines`, `>=24`, in `package.json` says. CI tests the two long-term-support majors in that range, on the newest release of each: the newest major, 26, and the one two majors before it, 24. Every script and every `npm` command runs on both. On a validator, the features run on 24, the older major, since a validator can't always move to the newest at once. They run beside Node.js 20.0.0, on which `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts. No tool pins a version, and `engines` names no minor, since no tool needs a later release than 24.0.0. Every script reads that minimum from `engines`, through the feature's `src/lib/node-version.js`, which the feature's programs use too, so the two can't drift. On an older version, a script stops. eslint-plugin-n reads the minimum from `engines` too, and the lint fails code that uses an api or syntax newer than that. When a newer major becomes long-term-support, `engines`, the Node.js versions in the three workflows, CI, Security Audit and System Test, and the docs move up together, and CI's jobs keep their names, as [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) says.
+The whole project, its features and its tools, supports one range of Node.js versions: 24 or newer, as `engines`, `>=24`, in `package.json` says. CI tests the two long-term-support majors in that range, on the newest release of each: the newest major, 26, and the one two majors before it, 24. Every script and every `npm` command runs on both. On a validator, the features run on 24, the older major, since a validator can't always move to the newest at once. They run beside Node.js 20.0.0, on which `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts. No tool pins a version, and `engines` names no minor, since the project's code needs no later release than 24.0.0. Every script reads that minimum from `engines`, through the feature's `src/lib/node-version.js`, which the feature's programs use too, so the two can't drift. On an older version, a script stops. eslint-plugin-n reads the minimum from `engines` too, and the lint fails code that uses an api or syntax newer than that. `npm` 12, which installs the packages on a development machine and in CI, needs a later release of 24 than that minimum, as [`npm` 12](#npm-12) says. When a newer major becomes long-term-support, `engines`, the Node.js versions in the three workflows, CI, Security Audit and System Test, and the docs move up together, and CI's jobs keep their names, as [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) says.
 
 ### Reports
 
@@ -166,7 +167,7 @@ The tests above hand the feature a stand-in for the system, so none of them show
 
 1. It launches the container, and waits for it to finish booting.
 2. It copies in the newest release of the Node.js major `engines` names, 24, the one validators run the features on. It finds that release in nodejs.org's list of releases. It copies it from `nvm`'s download cache when it's there, and otherwise has the container download it from nodejs.org.
-3. It copies in `package.json`, the lockfile and the feature's folder, without the operator's own settings, and installs the runtime dependencies, as a validator's install does.
+3. It copies in `package.json`, the lockfile and the feature's folder, without the operator's own settings, and installs the runtime dependencies, as a validator's install does, with the `npm` that release of Node.js comes with.
 4. It runs the tool's commands as the container's ordinary user, who has `sudo`, as a validator's account does.
 
 A command that asks anything runs in a real terminal, which the `script` program makes, and its prompts are answered as they appear. One is the disclaimer: every run that can change the system shows it first, in a dialog `whiptail` draws, and goes on only once Affirm is chosen. The exception is `ensure`, the tool's command that checks every part of the setup. It also puts back `--private-rpc`, the flag that keeps the rpc private, into `x1console`'s start script after an `x1console` update takes it out. A `cron` job runs `ensure` every minute on a validator, and the tool's `git` hook, in `x1console`'s folder, runs it when an update's `git pull` brings new commits. Neither has anybody at the terminal to answer, so no run of `ensure` shows the disclaimer, a run by hand included. Decline has the focus at first, and Affirm sits to its left. So once `whiptail` draws the Decline button, the test presses the left arrow and Enter.
@@ -202,6 +203,21 @@ Files whose names start with an underscore are helper modules, never run by thei
 
 ---
 
+## `npm` 12
+
+A development machine and CI install the project's packages, and run its `npm` commands, with `npm` 12. Its defaults limit what an install fetches and runs:
+
+- It fetches no dependency from `git` or from a url. Every dependency of the project comes from npm's registry.
+- It runs no dependency's install script, a program a package runs when it's installed, unless `allowScripts`, in `package.json`, names the package. No package the project installs has an install script, so `package.json` has no `allowScripts`. `npm install-scripts ls`, which lists each installed package whose install script `allowScripts` doesn't name, lists none.
+
+It also stops at a flag it doesn't know, given before a `--`, as [Passing Flags](npm-project-commands.md#passing-flags) shows.
+
+`npm` 12 runs on Node.js 26, and on Node.js 24 from 24.15, as its 12.0.0 release notes say. Node.js 24 and 26 come with `npm` 11, so a development machine installs `npm` 12 over it once, as the README's [Development](../README.md#development) section says, and so does each job of the three workflows, as [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) says.
+
+A validator doesn't need `npm` 12. It installs only the runtime dependencies, with the `npm` its Node.js 24 comes with, and with `--ignore-scripts`, as the README's [Get the Code](../README.md#get-the-code) says. The system test's container installs them the same way, as [The System Test](#the-system-test) says.
+
+---
+
 ## The Pre-Commit Hook and CI
 
 The pre-commit hook, `.husky/pre-commit`, runs `npm run lint`, and rewrites nothing. [`docs/npm-project-commands.md`](npm-project-commands.md) lists the commands that fix what it reports. `npm ci` sets the hook up on a development machine. It runs the `prepare` target, whose script, `scripts/prepare.js`, runs `husky`, the package that installs `git` hooks.
@@ -213,5 +229,7 @@ GitHub runs three workflows:
 - **System Test**, `.github/workflows/system-test.yml`, only when someone starts it, from the Actions tab or with `gh workflow run system-test.yml`, since [the system test](#the-system-test) takes about ten minutes. Its one job, `System Test`, installs LXD on GitHub's Ubuntu runner with Canonical's action, `canonical/setup-lxd`, then runs `npm run test:system`. GitHub can start a workflow by hand only once the workflow is on `main`.
 
 Each workflow names each action it uses by a commit, never by a tag, since whoever controls an action's repository can move a tag to other code, which the job would then run. A comment beside each commit names the action's release, or, for `canonical/setup-lxd`, whose commit is in no release, its branch and its date.
+
+Every job of the three runs `npm`, so each installs `npm` 12 right after setting up Node.js: the major that `NPM_VERSION`, at the top of each workflow, names. A newer major of `npm` changes `NPM_VERSION` in the three workflows, and the docs.
 
 `main` is protected. A change reaches it only through a pull request, and the five jobs of CI and Security Audit must pass first. No pull request waits for the system test. Renaming a job means updating the protection's required checks, or every pull request waits for a check that never comes.

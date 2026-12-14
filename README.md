@@ -60,7 +60,12 @@ Cronitor uses its own Telegram bot, so its alerts arrive in a different chat fro
 
 `engines`, `>=24`, in `package.json`, gives the project's range of Node.js versions, and every script behind the `npm` commands checks for at least 24.
 
-On a development machine, install with `npm ci`, which also sets up the `git` pre-commit hook.
+A development machine needs `npm` 12, and a release of Node.js that `npm` 12 runs on, which [`npm` 12](docs/engineering.md#npm-12) names. Install `npm` 12 once, over the `npm` that Node.js comes with. Then install the project's packages with `npm ci`, which also sets up the `git` pre-commit hook:
+
+```bash
+npm install --global npm@12
+npm ci
+```
 
 For how the project is checked and tested, see **[`docs/engineering.md`](docs/engineering.md)**: the checks that must pass before every commit, the lists of files they read, the tests' rules, CI, and the system test, which runs a feature in an LXD container.
 

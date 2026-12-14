@@ -27,7 +27,7 @@ Run a command with `npm run <name>`. `test` also works without `run`. Flags for 
 npm run test:system -- --keep
 ```
 
-The `--` is what tells `npm` that the rest belongs to the script rather than to `npm` itself. Without it, `npm run test:system --keep` sets an `npm` setting, and the script never sees the flag.
+The `--` is what tells `npm` that the rest belongs to the script rather than to `npm` itself. Without it, `npm run test:system --keep` hands `--keep` to `npm`, which has no flag of that name. So `npm` 12, which a development machine uses, as [`npm` 12](engineering.md#npm-12) says, stops with an error, and the script never runs.
 
 ---
 
