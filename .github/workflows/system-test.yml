@@ -7,6 +7,12 @@
 # with `gh workflow run system-test.yml`, and no pull request waits for
 # it. GitHub can start a workflow by hand only once the workflow is on
 # main. From then on, it can run on any branch that has it.
+#
+# Each action is named by a commit, never by a tag: whoever controls an
+# action's repository can move a tag to other code, which the job would
+# then run, with no change here. The comment beside each commit names its
+# release, or, for setup-lxd, whose commit is in no release, its branch
+# and its date.
 
 name: System Test
 run-name: System Test on ${{ github.ref_name }}
@@ -25,10 +31,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Set up Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: "26"
           check-latest: true

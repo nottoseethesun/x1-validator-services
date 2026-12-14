@@ -12,6 +12,10 @@
 # Each job's name says which version it's for, not the version's number,
 # so when a newer major becomes long-term-support, only the numbers below
 # move, and the checks the branch protection requires keep their names.
+#
+# Each action is named by a commit, with its release in a comment beside
+# it, never by a tag: whoever controls an action's repository can move a
+# tag to other code, which the job would then run, with no change here.
 
 name: CI
 run-name: CI on ${{ github.head_ref || github.ref_name }}
@@ -44,10 +48,10 @@ jobs:
             node-version: "26"
     steps:
       - name: Check out the repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Set up Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ${{ matrix.node-version }}
           check-latest: true

@@ -212,4 +212,6 @@ GitHub runs three workflows:
 - **Security Audit**, `.github/workflows/security-audit.yml`. Its jobs are `Dependency Audit`, `Security Lint` and `Secret Scan`. [`docs/security.md`](security.md#the-audit-in-ci) says when it runs, and why.
 - **System Test**, `.github/workflows/system-test.yml`, only when someone starts it, from the Actions tab or with `gh workflow run system-test.yml`, since [the system test](#the-system-test) takes about ten minutes. Its one job, `System Test`, installs LXD on GitHub's Ubuntu runner with Canonical's action, `canonical/setup-lxd`, then runs `npm run test:system`. GitHub can start a workflow by hand only once the workflow is on `main`.
 
+Each workflow names each action it uses by a commit, never by a tag, since whoever controls an action's repository can move a tag to other code, which the job would then run. A comment beside each commit names the action's release, or, for `canonical/setup-lxd`, whose commit is in no release, its branch and its date.
+
 `main` is protected. A change reaches it only through a pull request, and the five jobs of CI and Security Audit must pass first. No pull request waits for the system test. Renaming a job means updating the protection's required checks, or every pull request waits for a check that never comes.
