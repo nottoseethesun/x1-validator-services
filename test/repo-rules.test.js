@@ -10,7 +10,11 @@
  * also tests that the project has one minimum Node.js version, the one
  * `engines` in package.json names: the scripts accept it and newer, every
  * file that gives a minimum gives that one, and no file names an older
- * major but `x1console`'s 20.
+ * major but `x1console`'s 20. And it tests how the packages are installed:
+ * each from npm's registry, by a range of versions, none from git or a
+ * url, which npm 12 refuses; crypto-price-fetchers as a development
+ * package alone, so a validator never installs it; and no package with an
+ * install script, so package.json allows none.
  */
 
 import assert from "node:assert/strict";
@@ -31,6 +35,15 @@ import {
   oldestNode,
   oldestNodeText,
 } from "../x1-validator-private-rpc/src/lib/node-version.js";
+
+/**
+ * Reads a json file in the project's root.
+ * @param {string} name  The file's name, such as `package.json`.
+ * @returns {object} What the file holds.
+ */
+function rootJson(name) {
+  return JSON.parse(readFileSync(path.join(projectRoot(), name), "utf8"));
+}
 
 test("the pre-commit hook runs the lint and nothing else", () => {
   const hookUrl = new URL("../.husky/pre-commit", import.meta.url);
@@ -113,4 +126,40 @@ test("every file gives the oldest Node.js as the minimum, and names no older maj
       assert.equal(named, minimum, file);
     }
   }
+});
+
+test("every package comes from npm's registry, by a range of versions, and none from git or a url, which npm 12 refuses", () => {
+  const manifest = rootJson("package.json");
+  for (const group of ["dependencies", "devDependencies"]) {
+    for (const [name, spec] of Object.entries(manifest[group])) {
+      assert.doesNotMatch(
+        spec,
+        /^(?:github:|gitlab:|bitbucket:|git\+|git:|git@|https?:|file:)|^[\w.-]+\/[\w.-]+/,
+        `${group}: ${name} is ${spec}`,
+      );
+    }
+  }
+  const lock = rootJson("package-lock.json");
+  for (const [where, entry] of Object.entries(lock.packages)) {
+    if (where !== "" && entry.resolved !== undefined) {
+      assert.match(entry.resolved, /^https:\/\/registry\.npmjs\.org\//, where);
+    }
+  }
+});
+
+test("crypto-price-fetchers is a development package alone, by a range from 2.2.0, so a validator never installs it", () => {
+  const { dependencies, devDependencies } = rootJson("package.json");
+  assert.equal(Object.hasOwn(dependencies, "crypto-price-fetchers"), false);
+  assert.match(
+    devDependencies["crypto-price-fetchers"],
+    /^\^2\.(?:[2-9]|\d{2,})\.\d+$/,
+  );
+});
+
+test("no package the project installs has an install script, so package.json allows none", () => {
+  const withScripts = Object.entries(rootJson("package-lock.json").packages)
+    .filter(([, entry]) => entry.hasInstallScript === true)
+    .map(([where]) => where);
+  assert.deepEqual(withScripts, []);
+  assert.equal(Object.hasOwn(rootJson("package.json"), "allowScripts"), false);
 });

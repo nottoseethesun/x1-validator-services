@@ -20,6 +20,6 @@ None yet. Each one is written in the code as `eslint-disable-next-line <rule> --
 
 The gate, `npm run check`, which must pass before every commit, fails on a high or critical advisory in the shipped dependencies. Advisories in the dev tools are fixed whenever a fix exists. Each fix below is an override in `package.json`, because the version range of the package that pulls the vulnerable one in leaves the fixed release out:
 
+- `ethers` takes `ws` 8.23.0 or newer. Its own range is `8.21.0`, that version alone.
 - `github-actionlint` takes `adm-zip` 0.6.1 or newer. Its own range is `^0.5.16`.
 - `markdownlint-cli2` takes `katex` 0.18.2 or newer. `micromark-extension-math`'s range is `^0.16.0`.
-- Every package takes `minimatch` 11.0.1 or newer. ESLint, and `@typescript-eslint/typescript-estree`, which madge pulls in, ask for `minimatch` 10. ESLint and madge are the only packages that use `minimatch`, so one override for the whole tree covers both, and changes nothing else.

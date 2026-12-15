@@ -35,6 +35,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@secretlint/secretlint-rule-preset-recommend": "^13.1.0",
+    "crypto-price-fetchers": "^2.2.0",
     "eslint": "^10.14.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-n": "^18.5.0",
@@ -50,12 +51,14 @@
     "secretlint": "^13.1.0"
   },
   "overrides": {
+    "ethers": {
+      "ws": "^8.23.0"
+    },
     "github-actionlint": {
       "adm-zip": "^0.6.1"
     },
     "markdownlint-cli2": {
       "katex": "^0.18.2"
-    },
-    "minimatch": "^11.0.1"
+    }
   }
 }
