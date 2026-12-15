@@ -69,6 +69,7 @@ The checks and tests. `check` runs all of them but the system test.
 | `audit:deps:all` | — | The same audit over every dependency, development tools included. The gate saves this report, and doesn't fail on it. | `npm run audit:deps:all` |
 | `audit:secrets` | — | `secretlint`, for credentials committed by mistake. | `npm run audit:secrets` |
 | `audit:security` | — | ESLint with the security rules in `eslint-security.config.js`: they flag code patterns that often lead to a vulnerability, strings random enough to be keys, and `console` calls that pass a value named like a secret. | `npm run audit:security` |
+| `audit:zizmor` | — | Downloads every archive of the release of `zizmor` that the lint runs, and fails on one whose SHA-256, or its program's, isn't the one crypto-price-fetchers pins. It runs nothing. The gate and the Security Audit workflow run it. [What It Runs](engineering.md#what-it-runs) says more. | `npm run audit:zizmor` |
 | `check` | — | The full gate, with a summary. [The Gate](engineering.md#the-gate) says what it runs, and when it must pass. | `npm run check` |
 | `format:check` | — | Prettier in check mode: lists the JavaScript files it would change, and changes none. | `npm run format:check` |
 | `test` | — | Every test once, without the gate's other checks, for quick runs while working. Only `check` counts before a commit. | `npm test` |

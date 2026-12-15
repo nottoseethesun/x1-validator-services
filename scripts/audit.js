@@ -2,18 +2,19 @@
 /**
  * @file scripts/audit.js
  * @description
- * Backs the four `npm run audit:` targets, each of which runs one of the
+ * Backs the five `npm run audit:` targets, each of which runs one of the
  * project's security checks on its own: `audit:security` the security
  * lint, `audit:secrets` the secret scan, `audit:deps` the audit of the
- * shipped dependencies, and `audit:deps:all` the audit of every
- * dependency. It takes each check's command from scripts/_gate-stages.js,
- * as the gate does. Run it with `--help` for its options, examples and
- * exit codes.
+ * shipped dependencies, `audit:deps:all` the audit of every dependency,
+ * and `audit:zizmor` the check of the zizmor release the lint runs. It
+ * takes each check's command from scripts/_gate-stages.js, as the gate
+ * does. Run it with `--help` for its options, examples and exit codes.
  */
 
 import {
   auditAllStage,
   auditShippedStage,
+  auditZizmorStage,
   secretlintStage,
   securityLintStage,
 } from "./_gate-stages.js";
@@ -27,7 +28,9 @@ function main() {
     "scripts/audit.js",
     "Runs one of the project's security checks on its own, such as to " +
       "rerun a check after you fix what it found: the security lint, the " +
-      "secret scan, or an audit of the dependencies for known flaws.",
+      "secret scan, an audit of the dependencies for known flaws, or the " +
+      "check of the release of zizmor, the checker of GitHub Actions " +
+      "workflows that the lint runs.",
     {
       examples: [
         "npm run audit:security",
@@ -43,6 +46,12 @@ function main() {
         "npm run audit:deps:all",
         "    The same, over every dependency, the development tools'",
         "    included.",
+        "npm run audit:zizmor",
+        "    Downloads every archive of the zizmor release the lint runs, and",
+        "    fails on one whose SHA-256, or its program's, isn't the one",
+        "    pinned by crypto-price-fetchers, the package that runs zizmor.",
+        "    It runs nothing. The gate runs it too, and so does the Security",
+        "    Audit workflow on GitHub.",
       ],
       exitCodes: ["0  clean", "1  bad arguments, or a problem found"],
     },
@@ -58,19 +67,25 @@ function main() {
       "--deps-all",
       "audit every dependency, the development tools' included, the same way",
       false,
+    )
+    .option(
+      "--zizmor",
+      "check every archive of the zizmor release against its pinned SHA-256",
+      false,
     );
   program.parse();
   requireMinNode("scripts/audit.js");
-  const { security, secrets, deps, depsAll } = program.opts();
+  const { security, secrets, deps, depsAll, zizmor } = program.opts();
   const chosen = [
     [security, securityLintStage],
     [secrets, secretlintStage],
     [deps, auditShippedStage],
     [depsAll, auditAllStage],
+    [zizmor, auditZizmorStage],
   ].filter(([given]) => given === true);
   if (chosen.length !== 1) {
     program.error(
-      "error: give one of --security, --secrets, --deps or --deps-all.",
+      "error: give one of --security, --secrets, --deps, --deps-all or --zizmor.",
     );
   }
   const [[, makeStage]] = chosen;

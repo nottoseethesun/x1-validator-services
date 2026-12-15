@@ -11,7 +11,8 @@
  * scripts/audit.js runs it for `npm run audit:deps:all`. The gate runs
  * that audit itself, and only saves its report. The stages take their
  * file lists from
- * scripts/lint-targets.js, but for Prettier's json and yaml globs, here.
+ * scripts/lint-targets.js, but for Prettier's json and yaml globs, here,
+ * and zizmor's, which is the project's root.
  */
 
 import path from "node:path";
@@ -101,6 +102,22 @@ export function actionlintStage() {
 }
 
 /**
+ * zizmor over the GitHub Actions workflows, failing on a finding of high
+ * severity alone, such as an action named by a tag rather than by a
+ * commit. crypto-price-fetchers' run-zizmor runs zizmor from the official
+ * release it pins, with `--offline`, so zizmor asks GitHub nothing. Given
+ * the project's root, zizmor finds the workflows itself.
+ * @returns {Stage}
+ */
+export function zizmorStage() {
+  return {
+    name: "Lint (GitHub Actions security)",
+    command: toolPath("run-zizmor"),
+    args: ["--min-severity", "high", "."],
+  };
+}
+
+/**
  * knip, failing on files nothing uses, but never on an entry point in
  * knip.config.js, every test helper among them. Unused exports are left
  * alone: they are hooks for tests and tools.
@@ -173,6 +190,7 @@ export function lintStages({ fix }) {
     prettierStage("json", { write: fix }),
     prettierStage("yaml", { write: fix }),
     actionlintStage(),
+    zizmorStage(),
     knipStage(),
     unusedSrcModulesStage(),
     securityLintStage(),
@@ -190,6 +208,22 @@ export function auditShippedStage() {
     name: "Audit (shipped dependencies)",
     command: "npm",
     args: ["audit", "--audit-level=high", "--omit=dev"],
+  };
+}
+
+/**
+ * The check of the zizmor release the lint runs, which `npm audit` can't
+ * make, since zizmor isn't an npm package: run-zizmor downloads every
+ * archive of the release that crypto-price-fetchers pins, and fails on
+ * one whose SHA-256, or the program's in it, isn't the one pinned. It
+ * runs nothing.
+ * @returns {Stage}
+ */
+export function auditZizmorStage() {
+  return {
+    name: "Audit (zizmor's release)",
+    command: toolPath("run-zizmor"),
+    args: ["--check"],
   };
 }
 
