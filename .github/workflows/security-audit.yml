@@ -1,13 +1,16 @@
 # .github/workflows/security-audit.yml
 #
 # The security audit, in three jobs that can each be required on their
-# own: the advisories in the shipped dependencies, the security lint and
-# the secret scan. `npm run check` runs the same three on every machine.
+# own: the advisories in the shipped dependencies, with the check of the
+# zizmor release the lint runs, the security lint and the secret scan.
+# `npm run check` runs the same on every machine.
 #
 # It runs on every push and pull request to main, and daily, because the
 # advisory database changes on its own: a tree nobody touched can start
-# failing tomorrow. Validators install from main, so main is the code
-# operators run. The README's security badge shows the latest result.
+# failing tomorrow. So can the check of zizmor's release, since an
+# archive on GitHub can be replaced. Validators install from main, so
+# main is the code operators run. The README's security badge shows the
+# latest result.
 #
 # Each job runs on the newest release of the newest long-term-support
 # major of Node.js: check-latest has setup-node fetch it, not an older one
@@ -61,6 +64,9 @@ jobs:
 
       - name: Audit the shipped dependencies
         run: npm run audit:deps
+
+      - name: Check zizmor's release
+        run: npm run audit:zizmor
 
   security-lint:
     name: Security Lint

@@ -11,6 +11,8 @@
  *
  * - the lint, format, dead-code and security checks of scripts/_gate-stages.js
  * - the audit of the shipped dependencies
+ * - the check of the zizmor release the lint runs, against the SHA-256
+ *   crypto-price-fetchers pins for each of its archives
  * - a saved audit report of every dependency, dev tools included
  * - the shipped-settings tests, then the rest of the suite with coverage
  * - the coverage verdict of scripts/_coverage.js
@@ -29,6 +31,7 @@ import { coverageVerdict, parseLcov } from "./_coverage.js";
 import {
   auditFullReportStage,
   auditShippedStage,
+  auditZizmorStage,
   lintStages,
 } from "./_gate-stages.js";
 import { installedFiles, moduleFiles } from "./_project-files.js";
@@ -249,6 +252,7 @@ function main() {
   const results = runStages([
     ...lintStages({ fix: false }),
     auditShippedStage(),
+    auditZizmorStage(),
   ]);
   results.push(saveFullAudit(root));
   const testResults = runTests(root);

@@ -53,22 +53,26 @@ Then it runs these, in this order:
 | Lint (Markdown) | `markdownlint-cli2` | Any rule broken |
 | Format (JavaScript), Format (json), Format (yaml) | Prettier, in check mode | A file Prettier would change |
 | Lint (GitHub Actions) | `actionlint` | A mistake in a workflow |
+| Lint (GitHub Actions security) | `zizmor`, through `run-zizmor` | A finding of high severity, such as an action named by a tag |
 | Dead code (unused files) | `knip`, files only | A file nothing reaches, but never a file `knip` counts as an entry point, every test helper among them |
 | Dead code (modules only tests load) | `scripts/check-unused-src-modules.js` | A source module no entry point loads |
 | Security lint | ESLint, with `eslint-security.config.js` | Any error or warning |
 | Secret scan | `secretlint` | A credential in the files |
 | Audit (shipped dependencies) | `npm audit`, runtime dependencies alone | A high or critical advisory |
+| Audit (zizmor's release) | `run-zizmor --check` | An archive of `zizmor`'s release, or the program in it, whose SHA-256 isn't the one pinned |
 | Audit (all dependencies, report only) | `npm audit`, every dependency | Never: it saves a report |
 | Tests (shipped settings) | Node.js's test runner | A shipped value its tests refuse |
 | Tests | Node.js's test runner, with coverage | Any failing test |
 | Coverage | `scripts/_coverage.js` | See [Coverage](#coverage) |
 | Code-fuzzing, once the tests pass | `scripts/check-code-fuzzing.js` | A change its test doesn't catch. See [Code-Fuzzing](#code-fuzzing) |
 
+Two stages run `zizmor`, an outside program that checks GitHub Actions workflows for security problems, such as an action named by a tag, which whoever controls the action's repository can move to other code. They run it through `run-zizmor`, a program of crypto-price-fetchers, a library of code that the owner of this project shares among his projects. The project installs crypto-price-fetchers from npm as a development package, so a validator never installs it. At its first run, `run-zizmor` downloads `zizmor`'s official release for the machine from GitHub. It refuses the archive unless the archive's SHA-256, and the program's in it, are the ones crypto-price-fetchers pins. It keeps the program in `node_modules/.cache/zizmor/`, checks the program's SHA-256 again at each later run, and downloads it again when it has changed. A download with no answer within 60 seconds is tried again over a new connection, 3 tries in all. `zizmor` runs with `--offline`, so it asks GitHub nothing. The lint of the workflows' security runs it on the project's root with `--min-severity high`, so only a finding of high severity fails the stage. The audit of `zizmor`'s release, `run-zizmor --check`, downloads each of the four archives crypto-price-fetchers pins, for Linux and macOS on x64 and on arm64, checks each, and runs nothing.
+
 Every stage but the tests, the coverage verdict and code-fuzzing is written down once, as data, in `scripts/_gate-stages.js`. `scripts/_run-stages.js` runs them, except the audit of every dependency, which `scripts/check.js` runs itself to save its report. The scripts behind the other `npm` commands take their stages from the same file:
 
-- `npm run lint` runs every check but the tests and the audits of the dependencies: the lints of JavaScript, Markdown and GitHub Actions, the format checks, the two checks for dead code, the security lint and the secret scan. The `git` pre-commit hook runs it before each commit.
+- `npm run lint` runs every check but the tests and the audits of the dependencies, `zizmor`'s release among them: the lints of JavaScript, Markdown and GitHub Actions, the last by `actionlint` and by `zizmor`, the format checks, the two checks for dead code, the security lint and the secret scan. The `git` pre-commit hook runs it before each commit.
 - `scripts/format.js`, behind `npm run format` and `format:check`, runs Prettier on the JavaScript: `format` when the lint reports unformatted JavaScript, `format:check` to list the files without changing them.
-- `scripts/audit.js` runs one of the gate's four security checks alone, such as to recheck a fix, through four targets: `audit:security` the security lint, `audit:secrets` the secret scan, `audit:deps` the audit of the shipped dependencies, and `audit:deps:all` the audit of every dependency. Each target fails on what its check finds. The gate fails on the first three, and only saves the fourth's report. The Security Audit workflow runs the first three on GitHub.
+- `scripts/audit.js` runs one of the gate's security checks alone, such as to recheck a fix, through five targets: `audit:security` the security lint, `audit:secrets` the secret scan, `audit:deps` the audit of the shipped dependencies, `audit:deps:all` the audit of every dependency, and `audit:zizmor` the audit of `zizmor`'s release. Each target fails on what its check finds. The gate fails on every one but `audit:deps:all`, whose report it only saves. The Security Audit workflow runs every one but `audit:deps:all` on GitHub.
 - `scripts/check-unused-files.js`, behind `npm run knip:files`, runs the gate's `knip` stage alone, such as after moving or deleting a file.
 
 ### Node.js Versions
@@ -207,8 +211,8 @@ Files whose names start with an underscore are helper modules, never run by thei
 
 A development machine and CI install the project's packages, and run its `npm` commands, with `npm` 12. Its defaults limit what an install fetches and runs:
 
-- It fetches no dependency from `git` or from a url. Every dependency of the project comes from npm's registry.
-- It runs no dependency's install script, a program a package runs when it's installed, unless `allowScripts`, in `package.json`, names the package. No package the project installs has an install script, so `package.json` has no `allowScripts`. `npm install-scripts ls`, which lists each installed package whose install script `allowScripts` doesn't name, lists none.
+- It fetches no dependency from `git` or from a url. Every dependency of the project comes from npm's registry, as `test/repo-rules.test.js` checks.
+- It runs no dependency's install script, a program a package runs when it's installed, unless `allowScripts`, in `package.json`, names the package. No package the project installs has an install script, so `package.json` has no `allowScripts`. `npm install-scripts ls`, which lists each installed package whose install script `allowScripts` doesn't name, lists none, and `test/repo-rules.test.js` fails when the lockfile holds a package with one.
 
 It also stops at a flag it doesn't know, given before a `--`, as [Passing Flags](npm-project-commands.md#passing-flags) shows.
 
@@ -228,7 +232,7 @@ GitHub runs three workflows:
 - **Security Audit**, `.github/workflows/security-audit.yml`. Its jobs are `Dependency Audit`, `Security Lint` and `Secret Scan`. [`docs/security.md`](security.md#the-audit-in-ci) says when it runs, and why.
 - **System Test**, `.github/workflows/system-test.yml`, only when someone starts it, from the Actions tab or with `gh workflow run system-test.yml`, since [the system test](#the-system-test) takes about ten minutes. Its one job, `System Test`, installs LXD on GitHub's Ubuntu runner with Canonical's action, `canonical/setup-lxd`, then runs `npm run test:system`. GitHub can start a workflow by hand only once the workflow is on `main`.
 
-Each workflow names each action it uses by a commit, never by a tag, since whoever controls an action's repository can move a tag to other code, which the job would then run. A comment beside each commit names the action's release, or, for `canonical/setup-lxd`, whose commit is in no release, its branch and its date.
+Each workflow names each action it uses by a commit, never by a tag, since whoever controls an action's repository can move a tag to other code, which the job would then run. A comment beside each commit names the action's release, or, for `canonical/setup-lxd`, whose commit is in no release, its branch and its date. The gate's lint of the workflows' security fails on an action named by a tag, as [What It Runs](#what-it-runs) says.
 
 Every job of the three runs `npm`, so each installs `npm` 12 right after setting up Node.js: the major that `NPM_VERSION`, at the top of each workflow, names. A newer major of `npm` changes `NPM_VERSION` in the three workflows, and the docs.
 
