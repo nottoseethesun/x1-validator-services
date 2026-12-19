@@ -145,8 +145,8 @@ test("an address with no account, or one the vote program doesn't own, or data t
     message:
       `No account exists at ${VOTE_ACCOUNT}, on the network the rpc at ` +
       "https://rpc.example.com serves. Check the vote account's address, " +
-      "and that the rpc serves the network the validator runs on, testnet " +
-      "or mainnet.",
+      "and that the network you gave is the one the validator runs on, " +
+      "mainnet or testnet.",
   });
   await assert.rejects(readVoteAccount(host, RPC_URL, RECIPIENT), {
     message:

@@ -8,32 +8,39 @@
  */
 
 import { readHarvestFigures } from "../lib/harvestable.js";
+import { rpcUrlOf } from "../lib/rpc.js";
 import { asksQuestions, chooseSettings } from "./choose-settings.js";
-import { figureRows, printRows } from "./report.js";
+import { figureRows, printCommandForLater, printRows } from "./report.js";
 import { offerToSave } from "./save-settings.js";
 
 /** The settings balance uses, in the order it asks for them. */
-export const BALANCE_SETTINGS = ["rpcUrl", "voteAccount"];
+export const BALANCE_SETTINGS = ["network", "voteAccount"];
 
 /**
- * Runs balance.
+ * Runs balance. Once it has its settings, it ends with the command that
+ * runs it again later, however it ends.
  * @param {object} run  The run.
  * @param {object} options  commander's options.
  * @returns {Promise<number>} The exit code.
  */
 export async function runBalance(run, options) {
   const chosen = await chooseSettings(run, BALANCE_SETTINGS, options);
-  if (asksQuestions(options, BALANCE_SETTINGS)) {
-    await offerToSave(run, chosen);
+  try {
+    if (asksQuestions(options, BALANCE_SETTINGS)) {
+      await offerToSave(run, chosen);
+    }
+    const rpcUrl = rpcUrlOf(chosen.network);
+    const figures = await readHarvestFigures(
+      run.host,
+      rpcUrl,
+      chosen.voteAccount,
+    );
+    printRows(run.out, [
+      ...figureRows(chosen.voteAccount, figures),
+      ["Rpc", new URL(rpcUrl).origin],
+    ]);
+    return 0;
+  } finally {
+    printCommandForLater(run, "balance", chosen);
   }
-  const figures = await readHarvestFigures(
-    run.host,
-    chosen.rpcUrl,
-    chosen.voteAccount,
-  );
-  printRows(run.out, [
-    ...figureRows(chosen.voteAccount, figures),
-    ["Rpc", new URL(chosen.rpcUrl).origin],
-  ]);
-  return 0;
 }

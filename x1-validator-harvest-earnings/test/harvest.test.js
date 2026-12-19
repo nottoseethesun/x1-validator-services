@@ -10,12 +10,16 @@
  */
 
 import assert from "node:assert/strict";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { scriptedPrompts } from "../../x1-validator-private-rpc/test/helpers/scripted-prompts.js";
-import { amountProblem } from "../src/cli/amount.js";
+import { ALL, amountProblem } from "../src/cli/amount.js";
 import { runBalance } from "../src/cli/balance.js";
 import { runHarvest } from "../src/cli/harvest.js";
+import { PROGRAM_NAME } from "../src/cli/report.js";
 import { readHarvestFigures } from "../src/lib/harvestable.js";
+import { rpcUrlOf } from "../src/lib/rpc.js";
 import { formatXnt } from "../src/lib/xnt.js";
 import { copyShippedConfig } from "./helpers/config-copies.js";
 import {
@@ -32,13 +36,13 @@ import {
   WITHDRAW_AUTHORITY,
 } from "./helpers/fake-chain.js";
 
-const RPC_URL = "https://rpc.testnet.x1.xyz";
+const RPC_URL = rpcUrlOf("testnet");
 const BALANCE = 13_034_138_163n;
 const HARVESTABLE = BALANCE - rentExemptMinimum(3762);
 
 /** Every option harvest takes, as the command line gives them. */
 const EVERY_OPTION = {
-  rpcUrl: RPC_URL,
+  network: "testnet",
   voteAccount: VOTE_ACCOUNT,
   recipient: RECIPIENT,
   authorizedWithdrawer: "usb://ledger?key=0",
@@ -99,6 +103,28 @@ function withdrawals(host) {
   return host.calls.filter((call) => call.kind === "runOnTerminal");
 }
 
+/**
+ * The tool's launcher, as the command for later gives it when the home
+ * folder doesn't hold the project, as the fake host's doesn't.
+ */
+const LAUNCHER = fileURLToPath(
+  new URL(`../bin/${PROGRAM_NAME}`, import.meta.url),
+);
+
+/**
+ * Gives the command for later that a run printed last, after a blank
+ * line and the line that says what follows.
+ * @param {string[]} lines  What the run printed on stdout.
+ * @returns {string}
+ */
+function commandForLater(lines) {
+  assert.deepEqual(lines.slice(-3, -1), [
+    "",
+    "To run this again later, with the same options:",
+  ]);
+  return lines.at(-1);
+}
+
 test("given every option, harvest asks nothing, withdraws through the solana CLI on the terminal, and prints the new balances", async () => {
   const chain = chainWith();
   const prompts = scriptedPrompts();
@@ -136,7 +162,7 @@ test("given every option, harvest asks nothing, withdraws through the solana CLI
     ["Recipient's balance", "5 XNT"],
     ["Withdraw authority's signer", "usb://ledger?key=0"],
     ["Fee payer's signer", "usb://ledger?key=0"],
-    ["Rpc", "https://rpc.testnet.x1.xyz"],
+    ["Rpc", RPC_URL],
     ["solana CLI", SOLANA_VERSION],
     ["Harvested", "12.5 XNT"],
     ["Vote account's balance", "0.534138163 XNT"],
@@ -150,6 +176,49 @@ test("given every option, harvest asks nothing, withdraws through the solana CLI
   assert.ok(
     err.some((line) => line.startsWith("The Ledger asks you to approve")),
   );
+  assert.equal(
+    commandForLater(out),
+    `${LAUNCHER} harvest --network testnet --vote-account ${VOTE_ACCOUNT} ` +
+      `--recipient ${RECIPIENT} --authorized-withdrawer "usb://ledger?key=0" ` +
+      '--fee-payer "usb://ledger?key=0" --amount 12.5',
+  );
+});
+
+test("a run that stops ends with the command for later too, with only the values it has, and a keypair file's path in quotes", async () => {
+  const prompts = scriptedPrompts({ ask: () => false });
+  const { run, out } = harvestRun(chainWith(), { prompts });
+  const options = {
+    ...EVERY_OPTION,
+    feePayer: "~/missing.json",
+    amount: undefined,
+  };
+  await assert.rejects(runHarvest(run, options), /isn't there/);
+  assert.equal(
+    commandForLater(out),
+    `${LAUNCHER} harvest --network testnet --vote-account ${VOTE_ACCOUNT} ` +
+      `--recipient ${RECIPIENT} --authorized-withdrawer "usb://ledger?key=0" ` +
+      '--fee-payer "~/missing.json"',
+  );
+});
+
+test("each network sends every read and the withdrawal to its own public rpc, and an rpc's url to that rpc", async () => {
+  const mainnet = rpcUrlOf("mainnet");
+  assert.notEqual(mainnet, RPC_URL);
+  for (const [network, url] of [
+    ["mainnet", mainnet],
+    ["testnet", RPC_URL],
+    ["http://127.0.0.1:8899/", "http://127.0.0.1:8899/"],
+  ]) {
+    const chain = chainWith();
+    const { run, err } = harvestRun(chain);
+    assert.equal(
+      await runHarvest(run, { ...EVERY_OPTION, network }),
+      0,
+      err.join("\n"),
+    );
+    assert.deepEqual([...new Set(chain.requests.map((r) => r.url))], [url]);
+    assert.equal(withdrawals(run.host)[0].args.at(-1), url);
+  }
 });
 
 test("all withdraws exactly what the vote account can give, never the CLI's own ALL", async () => {
@@ -241,8 +310,14 @@ test("a run that leaves an option out asks for it, offers to save, asks the amou
       "Withdraw it now?",
     ]);
     assert.equal(withdrawals(run.host).length, yes === true ? 1 : 0);
+    assert.equal(
+      commandForLater(out),
+      `${LAUNCHER} harvest --network testnet --vote-account ${VOTE_ACCOUNT} ` +
+        `--recipient ${RECIPIENT} --authorized-withdrawer "usb://ledger?key=0" ` +
+        `--fee-payer "usb://ledger?key=0" --amount ${ALL}`,
+    );
     if (yes === false) {
-      assert.equal(out.at(-1), "Nothing was withdrawn.");
+      assert.equal(out.at(-4), "Nothing was withdrawn.");
       assert.equal(chain.accounts.get(VOTE_ACCOUNT).lamports, BALANCE);
     }
   }
@@ -324,16 +399,18 @@ test("a withdrawal that went through still exits 0 when the balances can't be re
   assert.equal(
     err.at(-1),
     "The withdrawal went through, but reading the balances afterwards " +
-      "failed: Couldn't reach the rpc at https://rpc.testnet.x1.xyz: socket hang up",
+      `failed: Couldn't reach the rpc at ${RPC_URL}: socket hang up`,
   );
 });
 
-test("balance given both its options asks nothing, and prints what the vote account holds, keeps and can give", async () => {
+test("balance given both its options asks nothing, prints what the vote account holds, keeps and can give, and ends with the command for later, from ~ when the home folder holds the project", async () => {
   const chain = chainWith();
   const prompts = scriptedPrompts();
   const { run, out } = harvestRun(chain, { prompts });
+  const project = path.dirname(path.dirname(path.dirname(LAUNCHER)));
+  run.host.homeDir = () => project;
   assert.equal(
-    await runBalance(run, { rpcUrl: RPC_URL, voteAccount: VOTE_ACCOUNT }),
+    await runBalance(run, { network: "testnet", voteAccount: VOTE_ACCOUNT }),
     0,
   );
   assert.deepEqual(prompts.asked, []);
@@ -345,9 +422,14 @@ test("balance given both its options asks nothing, and prints what the vote acco
     ["Rent-exempt minimum", "0.0197612 XNT"],
     ["Owed to delegators", "0 XNT"],
     ["Harvestable", "13.014376963 XNT"],
-    ["Rpc", "https://rpc.testnet.x1.xyz"],
+    ["Rpc", RPC_URL],
   ]);
-  assert.equal(rowsOf(out).length, out.length);
+  assert.equal(rowsOf(out).length, out.length - 3);
+  assert.equal(
+    commandForLater(out),
+    `~/${path.relative(project, LAUNCHER)} balance --network testnet ` +
+      `--vote-account ${VOTE_ACCOUNT}`,
+  );
   assert.deepEqual(run.host.calls, []);
 });
 
@@ -355,7 +437,7 @@ test("balance that leaves an option out asks for it, and offers to save", async 
   const chain = chainWith();
   const prompts = scriptedPrompts({ lines: [VOTE_ACCOUNT] });
   const { run, out } = harvestRun(chain, { prompts });
-  assert.equal(await runBalance(run, { rpcUrl: RPC_URL }), 0);
+  assert.equal(await runBalance(run, { network: "testnet" }), 0);
   assert.ok(prompts.asked.includes("Vote account: "));
   assert.ok(
     prompts.asked.includes(

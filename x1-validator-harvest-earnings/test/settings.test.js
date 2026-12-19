@@ -115,13 +115,23 @@ test("another json file beside the operator's, such as config.json, is refused, 
 test("a value fits its setting only in the forms the schema allows, and an address only with its 32 bytes", () => {
   const schema = readHarvestSchema(settingsFiles());
   const cases = {
-    rpcUrl: {
+    network: {
       fits: [
+        "mainnet",
+        "testnet",
         "https://rpc.testnet.x1.xyz",
         "http://127.0.0.1:8899",
         "https://rpc.example.com/0123456789abcdef/",
       ],
-      fails: ["rpc.testnet.x1.xyz", "ftp://rpc.example.com", "https://a b", ""],
+      fails: [
+        "devnet",
+        "Mainnet",
+        "mainnet ",
+        "rpc.testnet.x1.xyz",
+        "ftp://rpc.example.com",
+        "https://a b",
+        "",
+      ],
     },
     voteAccount: {
       fits: [VOTE_ACCOUNT],

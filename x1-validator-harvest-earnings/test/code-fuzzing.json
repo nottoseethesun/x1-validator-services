@@ -1,5 +1,60 @@
 [
   {
+    "name": "mainnet names testnet's public rpc",
+    "file": "src/lib/rpc.js",
+    "edits": [
+      {
+        "from": "  [\"mainnet\", \"https://rpc.mainnet.x1.xyz\"],",
+        "to": "  [\"mainnet\", \"https://rpc.testnet.x1.xyz\"],"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "the solana CLI's --url gets the network's name, not the url of the rpc stage one read through",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "    chosen.rpcUrl,\n  ];",
+        "to": "    chosen.network,\n  ];"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "the command for later leaves a value the shell reads, such as a Ledger's ?, without quotes",
+    "file": "src/cli/report.js",
+    "edits": [
+      {
+        "from": "      const word = PLAIN_WORD.test(value) ? value : `\"${value}\"`;",
+        "to": "      const word = value;"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "the command for later gives the launcher's full path, never from ~",
+    "file": "src/cli/report.js",
+    "edits": [
+      {
+        "from": "  return launcher.startsWith(`${homeDir}/`)",
+        "to": "  return false"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a harvest's command for later leaves out the amount",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "printCommandForLater(run, \"harvest\", { ...settings, amount });",
+        "to": "printCommandForLater(run, \"harvest\", settings);"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
     "name": "what a vote account can give doesn't keep what it owes its delegators",
     "file": "src/lib/harvestable.js",
     "edits": [

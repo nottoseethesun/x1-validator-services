@@ -15,14 +15,17 @@ import { createFakeHost } from "../../x1-validator-private-rpc/test/helpers/fake
 import { scriptedPrompts } from "../../x1-validator-private-rpc/test/helpers/scripted-prompts.js";
 import { asksQuestions, chooseSettings } from "../src/cli/choose-settings.js";
 import { offerToSave } from "../src/cli/save-settings.js";
-import { readHarvestSchema } from "../src/lib/settings.js";
+import { loadHarvestSettings, readHarvestSchema } from "../src/lib/settings.js";
 import { copyShippedConfig } from "./helpers/config-copies.js";
 import { RECIPIENT, testRun, VOTE_ACCOUNT } from "./helpers/fake-chain.js";
 
-const NAMES = ["rpcUrl", "voteAccount", "recipient"];
+const NAMES = ["network", "voteAccount", "recipient"];
+
+/** The network the shipped defaults name. */
+const SHIPPED_NETWORK = loadHarvestSettings(copyShippedConfig()).network;
 
 const SAVED = {
-  rpcUrl: "https://rpc.testnet.x1.xyz",
+  network: SHIPPED_NETWORK,
   authorizedWithdrawer: "usb://ledger?key=0",
   feePayer: "usb://ledger?key=0",
   voteAccount: VOTE_ACCOUNT,
@@ -54,10 +57,16 @@ function shownFor(name) {
 
 test("a run asks questions when the command line leaves out even one of the command's options", () => {
   assert.equal(
-    asksQuestions({ rpcUrl: "a", voteAccount: "b" }, ["rpcUrl", "voteAccount"]),
+    asksQuestions({ network: "a", voteAccount: "b" }, [
+      "network",
+      "voteAccount",
+    ]),
     false,
   );
-  assert.equal(asksQuestions({ rpcUrl: "a" }, ["rpcUrl", "voteAccount"]), true);
+  assert.equal(
+    asksQuestions({ network: "a" }, ["network", "voteAccount"]),
+    true,
+  );
   assert.equal(asksQuestions({}, ["amount"]), true);
 });
 
@@ -65,7 +74,7 @@ test("a setting the command line gives is used as given, and none is asked for",
   const prompts = scriptedPrompts();
   const { run } = questionRun(prompts);
   const given = {
-    rpcUrl: "http://127.0.0.1:8899",
+    network: "http://127.0.0.1:8899",
     voteAccount: RECIPIENT,
     recipient: VOTE_ACCOUNT,
   };
@@ -76,17 +85,17 @@ test("a setting the command line gives is used as given, and none is asked for",
 test("each setting left out is asked for in order, after its description, offering the saved setting, which an empty line takes", async () => {
   const prompts = scriptedPrompts({ lines: ["", "", `  ${RECIPIENT}  `] });
   const { run } = questionRun(prompts);
-  const chosen = await chooseSettings(run, NAMES, { rpcUrl: undefined });
+  const chosen = await chooseSettings(run, NAMES, { network: undefined });
   assert.deepEqual(chosen, {
-    rpcUrl: SAVED.rpcUrl,
+    network: SAVED.network,
     voteAccount: VOTE_ACCOUNT,
     recipient: RECIPIENT,
   });
   const { title, description } = shownFor("recipient");
   assert.deepEqual(prompts.asked, [
     "",
-    shownFor("rpcUrl").description,
-    `${shownFor("rpcUrl").title} [${SAVED.rpcUrl}]: `,
+    shownFor("network").description,
+    `${shownFor("network").title} [${SAVED.network}]: `,
     "",
     shownFor("voteAccount").description,
     `${shownFor("voteAccount").title} [${VOTE_ACCOUNT}]: `,
@@ -118,7 +127,7 @@ test("a yes saves the settings that differ from the shipped defaults, in a new f
   const prompts = scriptedPrompts({ ask: () => true });
   const { run } = questionRun(prompts);
   await offerToSave(run, {
-    rpcUrl: "https://rpc.testnet.x1.xyz",
+    network: SHIPPED_NETWORK,
     voteAccount: VOTE_ACCOUNT,
     feePayer: "~/.config/solana/id.json",
   });
@@ -157,7 +166,7 @@ test("saving keeps the file's notes and its other settings, and removes a settin
     $schema:
       "../app-defaults-for-user-configurable/harvest-earnings.schema.json",
     _note: "my testnet validator",
-    rpcUrl: "http://127.0.0.1:8899",
+    network: "http://127.0.0.1:8899",
     recipient: RECIPIENT,
   };
   const { run } = testRun({
@@ -169,7 +178,7 @@ test("saving keeps the file's notes and its other settings, and removes a settin
     prompts,
   });
   await offerToSave(run, {
-    rpcUrl: "https://rpc.testnet.x1.xyz",
+    network: SHIPPED_NETWORK,
     voteAccount: VOTE_ACCOUNT,
   });
   assert.deepEqual(JSON.parse(run.host.files.get(files.overridePath)), {
@@ -193,7 +202,7 @@ test("a file that holds the settings already is left alone, and the question isn
     prompts,
   });
   await offerToSave(run, {
-    rpcUrl: "https://rpc.testnet.x1.xyz",
+    network: SHIPPED_NETWORK,
     voteAccount: VOTE_ACCOUNT,
   });
   assert.deepEqual(prompts.asked, [

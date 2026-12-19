@@ -25,9 +25,9 @@ The tool's modules, the files it reads and writes, and its tests. Read [`archite
 | `src/cli/amount.js` | The amount's form, its check against what the vote account can give, and its question. |
 | `src/cli/balance.js` | The `balance` command. |
 | `src/cli/harvest.js` | The `harvest` command: stage one's checks, the amount, and stage two's run of the `solana` CLI. |
-| `src/cli/report.js` | The rows a command prints, with their values lined up. |
+| `src/cli/report.js` | The rows a command prints, with their values lined up, and the command for later that each run ends with. |
 | `src/lib/settings.js` | The settings' files, and the check of a value against its setting's rule. |
-| `src/lib/rpc.js` | The reads from the rpc: a vote account, a balance, and a rent-exempt minimum. |
+| `src/lib/rpc.js` | Each network's public rpc, and the reads from the rpc: a vote account, a balance, and a rent-exempt minimum. |
 | `src/lib/harvestable.js` | What a vote account can give. |
 | `src/lib/address.js` | Whether a text stands for an address's 32 bytes. |
 | `src/lib/xnt.js` | Amounts of XNT, read and written as lamports. |
@@ -68,13 +68,13 @@ The tests give the tool a stand-in rpc and a fake host whose `solana` CLI moves 
 
 | Test file | What it covers |
 | --------- | -------------- |
-| `test/harvest.test.js` | Both commands on the stand-in chain: a run given every option, a run that asks, each stop, and the CLI's failure. |
+| `test/harvest.test.js` | Both commands on the stand-in chain: a run given every option, the rpc each network sends the reads and the withdrawal to, a run that asks, each stop, the CLI's failure, and the command for later that each run ends with. |
 | `test/choose-settings.test.js` | The questions, and the offer to save. |
 | `test/amount.test.js` | The amount's form, its check, and its question. |
 | `test/rpc.test.js` | The reads, each way one fails, and what a vote account can give. |
 | `test/settings.test.js` | Loading the settings, and the check of one value. |
 | `test/settings.config-values.test.js` | The shipped settings, which the gate tests before every other test. |
 | `test/small-modules.test.js` | Amounts, addresses, and the printed rows. |
-| `test/cli.test.js` | The help, the commands doc's table, the options' checks, the notice, and the real entry point. |
+| `test/cli.test.js` | The help, the commands doc's table, the options' checks, the notice, the command for later, which gives each option its command declares and runs again to the same command, and the real entry point. |
 
 `test/code-fuzzing.json` lists the changes the gate's code-fuzzing stage makes to the tool's code, each with the test that must catch it.

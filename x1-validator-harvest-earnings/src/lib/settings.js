@@ -1,7 +1,7 @@
 /**
  * @file x1-validator-harvest-earnings/src/lib/settings.js
  * @description
- * Loads the tool's settings: the rpc url, the vote account, the
+ * Loads the tool's settings: the network, the vote account, the
  * recipient, and the two signers. The shipped defaults hold a value for
  * every setting but voteAccount and recipient, which the loaded settings
  * lack until the operator saves them. The operator's file holds only
