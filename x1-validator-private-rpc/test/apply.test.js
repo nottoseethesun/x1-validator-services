@@ -85,7 +85,7 @@ async function apply(host, run = {}) {
   const code = await runApply({
     host,
     settings: run.settings ?? operatorSettings(),
-    overridePath: "/operator/private-rpc.json",
+    overridePath: "/operator/private-rpc.config.json",
     paths: featurePaths(),
     log,
     prompts:
@@ -247,7 +247,7 @@ test("the preflight lists every problem at once, and changes nothing", async () 
   const settings = loadSettings(copyShippedConfig().configDir);
   await assert.rejects(apply(host, { settings }), (error) => {
     for (const problem of [
-      /Set hostname in \/operator\/private-rpc\.json/,
+      /Set hostname in \/operator\/private-rpc\.config\.json/,
       /nginx 1\.30\.6-1~noble is already installed, by something other than this tool/,
       /Something already listens on port 443/,
     ]) {
@@ -412,7 +412,7 @@ test("without an answer from the local rpc, the address comes from publicIp, or 
   host.postJson = async () => ({ status: 502, body: "" });
   await assert.rejects(apply(host), {
     message:
-      /apply couldn't learn from the local rpc which address the X1 network has for this validator\. Set publicIp in \/operator\/private-rpc\.json\./,
+      /apply couldn't learn from the local rpc which address the X1 network has for this validator\. Set publicIp in \/operator\/private-rpc\.config\.json\./,
   });
   const fromSettings = await apply(host, {
     settings: operatorSettings({ publicIp: PUBLIC_IP }),

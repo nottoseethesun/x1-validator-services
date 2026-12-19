@@ -10,7 +10,7 @@
 
 ## Overview
 
-X1 Validator Services holds features: tools whose code runs on an X1 validator itself, each in a folder of its own, with a README that gives its install steps and use. The first, x1-validator-private-rpc, is a command-line tool that makes the validator's rpc private and puts it behind an https url that carries an api key.
+X1 Validator Services holds features: tools whose code runs on an X1 validator itself, each in a folder of its own, with a README that gives its install steps and use. The first, x1-validator-private-rpc, is a command-line tool that makes the validator's rpc private and puts it behind an https url that carries an api key. The second, x1-validator-harvest-earnings, is a command-line tool that withdraws the validator's earnings from its vote account to a wallet.
 
 ## Install
 
@@ -25,9 +25,12 @@ On the validator, as the validator's account:
 ```bash
 git clone https://github.com/nottoseethesun/x1-validator-services.git ~/x1-validator-services
 cd ~/x1-validator-services
+git config core.hooksPath .husky
 nvm install 24
 nvm exec 24 npm ci --omit=dev --ignore-scripts
 ```
+
+`git config core.hooksPath .husky` has `git` run the project's hooks, from its `.husky` folder. One of them, the `post-merge` hook, runs after each `git pull` that brings new commits. When the pull changed a feature's `breaking-changes.txt`, the hook prints that file, which lists each change that needs a step of yours when you update, newest first.
 
 `--omit=dev` leaves out the development tools, and `--ignore-scripts` skips the `prepare` script, which only a development machine needs: it installs a `git` hook that runs the lint, `npm run lint`, before each commit.
 
@@ -36,6 +39,7 @@ nvm exec 24 npm ci --omit=dev --ignore-scripts
 Each feature's own steps are in its README:
 
 - [x1-validator-private-rpc](x1-validator-private-rpc/README.md)
+- [x1-validator-harvest-earnings](x1-validator-harvest-earnings/README.md)
 
 ### Credentials
 
@@ -74,6 +78,7 @@ For every `npm` command, what it does, which flags it takes, and a line you can 
 For a feature's design, see its own references:
 
 - x1-validator-private-rpc: [architecture](x1-validator-private-rpc/docs/architecture.md) and [engineering](x1-validator-private-rpc/docs/engineering.md)
+- x1-validator-harvest-earnings: [architecture](x1-validator-harvest-earnings/docs/architecture.md) and [engineering](x1-validator-harvest-earnings/docs/engineering.md)
 
 ## License
 

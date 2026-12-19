@@ -6,7 +6,8 @@
  * answers it yes. A choice, such as whether to save the password, a line,
  * such as an email, and a password prompt are always asked: --yes never
  * answers those. Questions and the lines that go with them go to stderr,
- * so stdout stays clean.
+ * so stdout stays clean. x1-validator-harvest-earnings asks its
+ * questions through these prompts too.
  */
 
 import { askLine } from "../lib/ask-line.js";

@@ -33,7 +33,7 @@ test("the shipped defaults pass their schema", () => {
   assert.deepEqual(
     settingsProblems(
       shipped("private-rpc.schema.json"),
-      shipped("private-rpc.json"),
+      shipped("private-rpc.config.json"),
       "(shipped)",
     ),
     [],
@@ -45,8 +45,8 @@ test("the example override, merged over the shipped defaults, passes", () => {
     settingsProblems(
       shipped("private-rpc.schema.json"),
       {
-        ...shipped("private-rpc.json"),
-        ...shipped("private-rpc.example.json"),
+        ...shipped("private-rpc.config.json"),
+        ...shipped("private-rpc.example.config.json"),
       },
       "(example)",
     ),
@@ -66,7 +66,7 @@ test("every setting the schema accepts has a type of its own or a $ref to a shar
 
 test("the shipped file holds exactly the settings the schema requires, besides its notes", () => {
   const schema = shipped("private-rpc.schema.json");
-  const names = Object.keys(shipped("private-rpc.json")).filter(
+  const names = Object.keys(shipped("private-rpc.config.json")).filter(
     (name) => name !== "$schema" && !name.startsWith("_"),
   );
   assert.deepEqual(names.sort(), [...schema.required].sort());

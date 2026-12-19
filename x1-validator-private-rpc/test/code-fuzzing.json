@@ -1230,8 +1230,8 @@
     "file": "src/lib/settings.js",
     "edits": [
       {
-        "from": "        name !== SETTINGS_FILE &&\n        name.endsWith(\".json\") &&\n        !name.startsWith(\".\"),",
-        "to": "        name !== SETTINGS_FILE,"
+        "from": "        name !== settingsFile &&\n        name.endsWith(\".json\") &&\n        !name.startsWith(\".\"),",
+        "to": "        name !== settingsFile,"
       }
     ],
     "test": "test/settings.test.js"
@@ -1241,7 +1241,7 @@
     "file": "src/lib/settings.js",
     "edits": [
       {
-        "from": "        name !== SETTINGS_FILE &&\n        name.endsWith(\".json\") &&\n        !name.startsWith(\".\"),",
+        "from": "        name !== settingsFile &&\n        name.endsWith(\".json\") &&\n        !name.startsWith(\".\"),",
         "to": "        false,"
       }
     ],

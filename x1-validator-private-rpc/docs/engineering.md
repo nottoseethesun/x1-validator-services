@@ -66,7 +66,7 @@ Every command of the tool and of its standalone tools, with its options and what
 
 ## Configuration
 
-The tool's settings come from two files. The shipped values are in `app-config/app-defaults-for-user-configurable/private-rpc.json`. The operator's own file, `app-config/user-configurable/private-rpc.json`, holds only what they change, and is merged over the shipped values, setting by setting. Each command reads the settings once, when it starts, through `loadSettings` in `src/lib/settings.js`. It checks the merged settings against the shipped schema, `private-rpc.schema.json`, which sits beside the shipped values and gives every setting's meaning and range. How an operator overrides them is in [`app-config/user-configurable/README.md`](../app-config/user-configurable/README.md).
+The tool's settings come from two files. The shipped values are in `app-config/app-defaults-for-user-configurable/private-rpc.config.json`. The operator's own file, `app-config/user-configurable/private-rpc.config.json`, holds only what they change, and is merged over the shipped values, setting by setting. Each command reads the settings once, when it starts, through `loadSettings` in `src/lib/settings.js`. It checks the merged settings against the shipped schema, `private-rpc.schema.json`, which sits beside the shipped values and gives every setting's meaning and range. How an operator overrides them is in [`app-config/user-configurable/README.md`](../app-config/user-configurable/README.md).
 
 Since json has no comments, a key that starts with `_` is a note, such as the warnings beside `hashedApiKeysPath` and `hashedApiKeysMapPath` in the shipped values. The schema allows notes, and `loadSettings` leaves them out.
 
@@ -311,8 +311,8 @@ Paths that a setting names are given by the setting's name. Its value is in the 
 | The tool's error log | `logs/error.log` | `apply`, when `nginx -t` refuses its configuration | the operator |
 | `x1console`'s Telegram files | `telegram_token.txt` and `chat_id.txt` in `x1consoleDir` | `x1console` | `ensure`, the key count check, and `apply`'s test alert |
 | The Cronitor url | `X1_PRIVATE_RPC_CRONITOR_URL` in the project's `.env` | the operator | `ensure` |
-| The operator's settings | `app-config/user-configurable/private-rpc.json` | the operator | every command |
-| The shipped settings and their schema | `private-rpc.json` and `private-rpc.schema.json` in `app-config/app-defaults-for-user-configurable/` | shipped with the tool | every command |
+| The operator's settings | `app-config/user-configurable/private-rpc.config.json` | the operator | every command |
+| The shipped settings and their schema | `private-rpc.config.json` and `private-rpc.schema.json` in `app-config/app-defaults-for-user-configurable/` | shipped with the tool | every command |
 | nginx.org's signing keys, `apt` source and `apt` pin | `/etc/apt/keyrings/nginx-archive-keyring.gpg`, `/etc/apt/sources.list.d/nginx.sources`, `/etc/apt/preferences.d/99nginx` | `apply`, each only when it's missing, and the keys and the source only when no other `apt` entry names nginx.org's repository | `apt` |
 | Let's Encrypt's staging roots | `certs/letsencrypt-staging-roots.pem` | shipped with the tool | `apply` and `ensure`, after `--acme-staging` |
 | The release, and the dns resolver | `/etc/os-release`, `/etc/resolv.conf` | Ubuntu | `apply`'s preflight |

@@ -1,0 +1,15 @@
+#!/bin/sh
+# The project's post-merge hook, which git runs after each git pull that
+# brings new commits. It prints each feature's breaking-changes.txt that
+# the pull added or changed: the file lists each change an install must
+# act on when it updates, newest first. On a development machine, husky
+# runs this hook, as it runs the pre-commit hook. A validator has no
+# husky, so its install and update steps point git's core.hooksPath
+# setting at this folder, and git runs the hook itself.
+set -eu
+git rev-parse --quiet --verify ORIG_HEAD >/dev/null || exit 0
+git diff --name-only --diff-filter=AM ORIG_HEAD HEAD -- '*/breaking-changes.txt' |
+  while IFS= read -r file; do
+    printf '\nThis update changed %s. Do the steps of its new entries before you go on:\n\n' "$file"
+    cat "$file"
+  done

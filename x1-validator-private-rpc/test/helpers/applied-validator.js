@@ -39,7 +39,7 @@ export function commandRun(host, settings, more = {}) {
   return {
     host,
     settings,
-    overridePath: "/operator/private-rpc.json",
+    overridePath: "/operator/private-rpc.config.json",
     paths: featurePaths(),
     log: createLog({
       out: (line) => lines.push(line),

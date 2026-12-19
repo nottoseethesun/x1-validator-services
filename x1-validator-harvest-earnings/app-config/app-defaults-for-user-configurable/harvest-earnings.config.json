@@ -1,0 +1,6 @@
+{
+  "$schema": "./harvest-earnings.schema.json",
+  "rpcUrl": "https://rpc.testnet.x1.xyz",
+  "authorizedWithdrawer": "usb://ledger?key=0",
+  "feePayer": "usb://ledger?key=0"
+}

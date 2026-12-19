@@ -4,7 +4,9 @@
  * Tests the project rules that live in configuration rather than code,
  * so a change to a configuration file can't quietly drop one: the
  * pre-commit hook runs the lint and nothing else, git ignores the files
- * that hold secrets or disposable output, the main lint fails imports
+ * that hold secrets, an operator's own settings, or disposable output,
+ * every json config file's name ends in config.json, the main lint fails
+ * imports
  * that don't resolve, and the security pass turns on every security
  * rule that eslint-security.config.js doesn't turn off with a reason. It
  * also tests that the project has one minimum Node.js version, the one
@@ -19,7 +21,7 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import securityPlugin from "eslint-plugin-security";
@@ -28,8 +30,14 @@ import securityConfig, {
   DISABLED_SECURITY_RULES,
 } from "../eslint-security.config.js";
 import { projectRoot } from "../scripts/_tools.js";
-import { JS_TARGETS, SECURITY_TARGETS } from "../scripts/lint-targets.js";
+import {
+  FEATURES,
+  JS_TARGETS,
+  SECURITY_TARGETS,
+} from "../scripts/lint-targets.js";
+import { settingsFiles } from "../x1-validator-harvest-earnings/src/lib/settings.js";
 import { featurePaths } from "../x1-validator-private-rpc/src/cli/feature-paths.js";
+import { overrideFilePath } from "../x1-validator-private-rpc/src/lib/settings.js";
 import {
   meetsOldestNode,
   oldestNode,
@@ -59,6 +67,8 @@ test("git ignores secrets, private notes and disposable output", () => {
     paths.alertStatePath,
     paths.ensureLogPath,
     paths.lockPath,
+    overrideFilePath(),
+    settingsFiles().overridePath,
   ].map((filePath) => path.relative(projectRoot(), filePath));
   for (const file of [
     ...featureFiles,
@@ -70,6 +80,37 @@ test("git ignores secrets, private notes and disposable output", () => {
       cwd: projectRoot(),
     });
     assert.equal(result.status, 0, `${file} must be ignored`);
+  }
+});
+
+test("every json config file's name ends in config.json: each feature's shipped settings, its example and the operator's file", () => {
+  for (const feature of FEATURES) {
+    const folder = path.join(
+      projectRoot(),
+      feature,
+      "app-config",
+      "app-defaults-for-user-configurable",
+    );
+    // A settings file names its schema in $schema. A schema names
+    // json-schema.org's instead, and apply's dictionary names none: they
+    // describe settings rather than hold them.
+    const configFiles = readdirSync(folder).filter(
+      (name) =>
+        name.endsWith(".json") &&
+        String(
+          JSON.parse(readFileSync(path.join(folder, name), "utf8")).$schema,
+        ).endsWith(".schema.json"),
+    );
+    assert.notEqual(configFiles.length, 0, feature);
+    for (const name of configFiles) {
+      assert.ok(name.endsWith("config.json"), `${feature}: ${name}`);
+    }
+  }
+  for (const overridePath of [
+    overrideFilePath(),
+    settingsFiles().overridePath,
+  ]) {
+    assert.ok(overridePath.endsWith("config.json"), overridePath);
   }
 });
 

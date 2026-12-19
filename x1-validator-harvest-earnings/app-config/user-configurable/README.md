@@ -1,0 +1,7 @@
+# Your Settings
+
+Put your own settings for x1-validator-harvest-earnings in this folder, in `harvest-earnings.config.json`. The file holds only the settings you change. The tool merges it over the shipped defaults, setting by setting. The defaults are in `../app-defaults-for-user-configurable/harvest-earnings.config.json`, and what each setting must be is in the schema beside it, `harvest-earnings.schema.json`. Every command checks the merged settings first, and stops with every problem named, so a typo can't be ignored.
+
+The tool asks for each setting its command line leaves out, and offers your setting as the answer. At the end of its questions, it offers to save your answers here, so you needn't write the file yourself. To write it by hand, start it as a copy of `../app-defaults-for-user-configurable/harvest-earnings.example.config.json`, and put your addresses in place of its two placeholders, which the tool refuses as they are. The feature's [README](../../README.md#configure) lists every setting.
+
+`git` ignores every file here but this README, so your addresses stay out of the repository, and an update's `git pull` leaves your settings alone. The tool reads only `harvest-earnings.config.json`, so settings saved under another name, such as `config.json`, would be ignored without a word. So the tool refuses to run while the folder holds another file whose name ends in `.json` and doesn't start with a dot.

@@ -1,0 +1,233 @@
+[
+  {
+    "name": "what a vote account can give doesn't keep what it owes its delegators",
+    "file": "src/lib/harvestable.js",
+    "edits": [
+      {
+        "from": "  const kept = rentExemptMinimum + account.owedToDelegators;",
+        "to": "  const kept = rentExemptMinimum;"
+      }
+    ],
+    "test": "test/rpc.test.js"
+  },
+  {
+    "name": "the rent-exempt minimum kept is the account's own, below the size the solana CLI checks",
+    "file": "src/lib/harvestable.js",
+    "edits": [
+      {
+        "from": "    Math.max(account.size, CLI_CHECKED_SIZE),",
+        "to": "    account.size,"
+      }
+    ],
+    "test": "test/rpc.test.js"
+  },
+  {
+    "name": "a balance's lamports are read as a JavaScript number, which rounds a large one",
+    "file": "src/lib/rpc.js",
+    "edits": [
+      {
+        "from": "    ? BigInt(context.source)",
+        "to": "    ? BigInt(value)"
+      }
+    ],
+    "test": "test/rpc.test.js"
+  },
+  {
+    "name": "an account the vote program doesn't own passes as a vote account",
+    "file": "src/lib/rpc.js",
+    "edits": [
+      {
+        "from": "  if (account.owner !== VOTE_PROGRAM) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/rpc.test.js"
+  },
+  {
+    "name": "an amount up to the whole balance passes, reserves and all",
+    "file": "src/cli/amount.js",
+    "edits": [
+      {
+        "from": "  if (lamports <= figures.harvestable) {",
+        "to": "  if (lamports <= figures.lamports) {"
+      }
+    ],
+    "test": "test/amount.test.js"
+  },
+  {
+    "name": "all is the whole balance, reserves and all",
+    "file": "src/cli/amount.js",
+    "edits": [
+      {
+        "from": "  return amount === ALL ? figures.harvestable : parseXnt(amount);",
+        "to": "  return amount === ALL ? figures.lamports : parseXnt(amount);"
+      }
+    ],
+    "test": "test/amount.test.js"
+  },
+  {
+    "name": "an amount of 0 passes",
+    "file": "src/cli/amount.js",
+    "edits": [
+      {
+        "from": "  return parseXnt(trimmed) > 0n ? trimmed : \"\";",
+        "to": "  return parseXnt(trimmed) >= 0n ? trimmed : \"\";"
+      }
+    ],
+    "test": "test/amount.test.js"
+  },
+  {
+    "name": "an amount of XNT is written with zeros after its last digit that counts",
+    "file": "src/lib/xnt.js",
+    "edits": [
+      {
+        "from": "    .replace(/0+$/, \"\");",
+        "to": ";"
+      }
+    ],
+    "test": "test/small-modules.test.js"
+  },
+  {
+    "name": "a text of 31 bytes passes as an address",
+    "file": "src/lib/address.js",
+    "edits": [
+      {
+        "from": "  return base58ByteCount(text) === ADDRESS_BYTES;",
+        "to": "  return base58ByteCount(text) >= ADDRESS_BYTES - 1;"
+      }
+    ],
+    "test": "test/small-modules.test.js"
+  },
+  {
+    "name": "an address's leading 1s count for no bytes",
+    "file": "src/lib/address.js",
+    "edits": [
+      {
+        "from": "  const zeroBytes = text.length - text.replace(/^1+/, \"\").length;",
+        "to": "  const zeroBytes = 0;"
+      }
+    ],
+    "test": "test/small-modules.test.js"
+  },
+  {
+    "name": "a value with an address's characters passes as an address without its 32 bytes",
+    "file": "src/lib/settings.js",
+    "edits": [
+      {
+        "from": "    (!holdsAddress(schema, name) || isAddress(value));",
+        "to": "    true;"
+      }
+    ],
+    "test": "test/settings.test.js"
+  },
+  {
+    "name": "a run never asks questions, even with an option left out",
+    "file": "src/cli/choose-settings.js",
+    "edits": [
+      {
+        "from": "  return names.some((name) => given.get(name) === undefined);",
+        "to": "  return false;"
+      }
+    ],
+    "test": "test/choose-settings.test.js"
+  },
+  {
+    "name": "saving keeps a setting that's the same as its default",
+    "file": "src/cli/save-settings.js",
+    "edits": [
+      {
+        "from": "    if (shipped.get(name) === value) {",
+        "to": "    if (false) {"
+      }
+    ],
+    "test": "test/choose-settings.test.js"
+  },
+  {
+    "name": "a no to the save question saves the settings",
+    "file": "src/cli/save-settings.js",
+    "edits": [
+      {
+        "from": "  if (save !== true) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/choose-settings.test.js"
+  },
+  {
+    "name": "the save question is asked of a file that holds the settings already",
+    "file": "src/cli/save-settings.js",
+    "edits": [
+      {
+        "from": "  if (isDeepStrictEqual(next, current)) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/choose-settings.test.js"
+  },
+  {
+    "name": "a no before stage two still withdraws",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  if (asks && (await run.prompts.ask(\"Withdraw it now?\")) !== true) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a keypair file's path reaches the solana CLI with ~/ left in it",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  return signer.startsWith(LEDGER) ? signer : homePath(signer, host.homeDir());",
+        "to": "  return signer;"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a recipient that's the vote account passes stage one",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  if (chosen.recipient === chosen.voteAccount) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a recipient that holds nothing gets no warning",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  if (received === 0n) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a vote account with nothing to give goes on to the amount",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  if (figures.harvestable === 0n) {",
+        "to": "  if (false) {"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a run of a command doesn't print the notice about blind signing",
+    "file": "src/cli/program.js",
+    "edits": [
+      {
+        "from": "    makers.err(BLIND_SIGNING_NOTICE);",
+        "to": ""
+      }
+    ],
+    "test": "test/cli.test.js"
+  }
+]

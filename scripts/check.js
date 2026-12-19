@@ -59,8 +59,8 @@ const HIGH_RISK_PERCENT = 95;
 
 /**
  * Files held to HIGH_RISK_PERCENT each, as paths from the project's root:
- * the ones whose failure would hurt the validator or leak an api key.
- * They are:
+ * the ones whose failure would hurt the validator, leak an api key, or
+ * move the wrong amount of XNT. They are:
  *
  * - the key check nginx runs, and nginx's configuration, which also
  *   hides the key in nginx's logs
@@ -74,6 +74,9 @@ const HIGH_RISK_PERCENT = 95;
  * - the edits to the validator's start script
  * - apply's record of what it changed, and undo-apply, which puts back
  *   only what the record says
+ * - the harvest's reads of the vote account, the amount it can give, the
+ *   check of the amount and the addresses, the withdrawal it starts, and
+ *   the settings file it saves
  * @type {string[]}
  */
 const HIGH_RISK_FILES = [
@@ -91,6 +94,13 @@ const HIGH_RISK_FILES = [
   "x1-validator-private-rpc/src/cli/turn-private-rpc.js",
   "x1-validator-private-rpc/src/cli/what-apply-changed.js",
   "x1-validator-private-rpc/src/cli/undo-apply.js",
+  "x1-validator-harvest-earnings/src/lib/harvestable.js",
+  "x1-validator-harvest-earnings/src/lib/rpc.js",
+  "x1-validator-harvest-earnings/src/lib/xnt.js",
+  "x1-validator-harvest-earnings/src/lib/address.js",
+  "x1-validator-harvest-earnings/src/cli/amount.js",
+  "x1-validator-harvest-earnings/src/cli/harvest.js",
+  "x1-validator-harvest-earnings/src/cli/save-settings.js",
 ];
 
 /** Where the gate writes its reports, relative to the project's root. */
