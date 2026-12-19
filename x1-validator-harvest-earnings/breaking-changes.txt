@@ -1,0 +1,24 @@
+Breaking changes in x1-validator-harvest-earnings
+=================================================
+
+Each entry is a change that a validator with the tool installed must act
+on when it updates, newest first, under the date of the commit that made
+it. The README's Update section gives the steps that every update takes.
+With them, git pull prints this file whenever an update changes it.
+
+
+2026-12-19: the network setting replaces rpcUrl
+-----------------------------------------------
+
+The rpcUrl setting, and its option, --rpc-url, are gone. The network
+setting, and its option, --network, take their place. It takes mainnet
+or testnet, for that X1 network's public rpc, or another rpc's url.
+
+Your settings file, app-config/user-configurable/harvest-earnings.config.json,
+holds rpcUrl only if you saved an rpc url other than testnet's public
+one. Until you change it, each of the tool's commands stops at once,
+saying that rpcUrl isn't a setting it reads. Open the file, and rename
+rpcUrl to network, keeping its value, or put mainnet as the value if the
+url is mainnet's public rpc, https://rpc.mainnet.x1.xyz.
+
+A script that runs the tool with --rpc-url must give --network instead.

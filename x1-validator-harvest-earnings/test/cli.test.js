@@ -24,13 +24,16 @@ import {
   buildProgram,
   EXIT_CODES,
 } from "../src/cli/program.js";
+import { rpcUrlOf } from "../src/lib/rpc.js";
 import { readHarvestSchema, settingsFiles } from "../src/lib/settings.js";
 import { copyShippedConfig } from "./helpers/config-copies.js";
 import {
   chainHost,
   fakeChain,
+  RECIPIENT,
   VOTE_ACCOUNT,
   voteAccount,
+  wallet,
 } from "./helpers/fake-chain.js";
 
 const PURPOSE_START = "Harvests an X1 validator's earnings";
@@ -242,8 +245,8 @@ test("every run of a command prints the notice about blind signing first, and a 
     "node",
     "cli",
     "balance",
-    "--rpc-url",
-    "https://rpc.testnet.x1.xyz",
+    "--network",
+    "testnet",
     "--vote-account",
     VOTE_ACCOUNT,
   ]);
@@ -252,9 +255,9 @@ test("every run of a command prints the notice about blind signing first, and a 
   assert.equal(
     run.err[1],
     `[balance] No account exists at ${VOTE_ACCOUNT}, on the network the ` +
-      "rpc at https://rpc.testnet.x1.xyz serves. Check the vote account's " +
-      "address, and that the rpc serves the network the validator runs on, " +
-      "testnet or mainnet.",
+      `rpc at ${rpcUrlOf("testnet")} serves. Check the vote account's ` +
+      "address, and that the network you gave is the one the validator " +
+      "runs on, mainnet or testnet.",
   );
 });
 
@@ -270,13 +273,60 @@ test("a command runs on the settings' files the makers give, and exits 0 when it
     "node",
     "cli",
     "balance",
-    "--rpc-url",
-    "https://rpc.testnet.x1.xyz",
+    "--network",
+    "mainnet",
     "--vote-account",
     VOTE_ACCOUNT,
   ]);
   assert.equal(run.code(), 0, run.err.join("\n"));
   assert.ok(run.out.some((line) => line.startsWith("Harvestable:")));
+});
+
+/**
+ * Runs a command through the program, on a chain, and gives the command
+ * for later it printed last, and the options the command declares.
+ * @param {ReturnType<typeof fakeChain>} chain  The chain.
+ * @param {string} name  The command.
+ * @param {string[]} words  Its options, as the shell gives them.
+ * @returns {Promise<{line: string, declared: string[]}>}
+ */
+async function commandForLaterOf(chain, name, words) {
+  const run = standInMakers({ host: chainHost(chain) });
+  const program = buildProgram(run.makers);
+  await program.parseAsync(["node", "cli", name, ...words]);
+  assert.equal(run.code(), 0, run.err.join("\n"));
+  const declared = program.commands
+    .find((command) => command.name() === name)
+    .options.map((option) => option.long);
+  return { line: run.out.at(-1), declared };
+}
+
+test("the command for later that each command ends with gives each option the command declares, in its order, and run again ends with the same command", async () => {
+  const chain = fakeChain(
+    new Map([
+      [VOTE_ACCOUNT, voteAccount({ lamports: 10n ** 10n })],
+      [RECIPIENT, wallet(1n)],
+    ]),
+  );
+  const ledger = "usb://ledger?key=0";
+  const cases = {
+    balance: ["--network", "mainnet", "--vote-account", VOTE_ACCOUNT],
+    harvest: [
+      ...["--network", "testnet", "--vote-account", VOTE_ACCOUNT],
+      ...["--recipient", RECIPIENT, "--authorized-withdrawer", ledger],
+      ...["--fee-payer", ledger, "--amount", "1"],
+    ],
+  };
+  for (const [name, args] of Object.entries(cases)) {
+    const first = await commandForLaterOf(chain, name, args);
+    assert.deepEqual(first.line.match(/(?<= )--[a-z-]+/g), first.declared);
+    const words = first.line
+      .match(/"[^"]*"|\S+/g)
+      .slice(2)
+      .map((word) => word.replaceAll('"', ""));
+    const again = await commandForLaterOf(chain, name, words);
+    assert.equal(again.line, first.line);
+  }
 });
 
 test("broken settings stop every command, after the notice, naming the problem", async () => {

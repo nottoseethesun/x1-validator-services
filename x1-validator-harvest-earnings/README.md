@@ -8,7 +8,7 @@ A command-line tool that withdraws an X1 validator's earnings from its vote acco
 
 An X1 validator has a vote account, an account on the X1 network that holds the validator's votes. It also collects XNT, the network's coin, such as the validator's commission on its stakers' rewards. Only the vote account's withdraw authority, one address, can move that XNT out, by signing a withdrawal. The `solana` CLI, the command-line program that `x1console` installs on the validator, makes and sends such a withdrawal.
 
-x1-validator-harvest-earnings, the tool, harvests the earnings: it withdraws XNT from the vote account to a wallet, with the `solana` CLI. It leaves in the account what the X1 network makes it keep, and refuses an amount that would take more. It was built on X1's testnet, and its shipped rpc url is testnet's.
+x1-validator-harvest-earnings, the tool, harvests the earnings: it withdraws XNT from the vote account to a wallet, with the `solana` CLI. It leaves in the account what the X1 network makes it keep, and refuses an amount that would take more. It works on X1's mainnet and its testnet. It was built on testnet, which it uses unless you name mainnet.
 
 ### How It Works
 
@@ -19,7 +19,7 @@ The tool has two commands. `harvest` withdraws, in two stages:
 
 `balance` runs stage one alone.
 
-Each command reads its settings, such as the vote account's address, from its options. When a run leaves even one option out, the tool asks for each one left out, and offers your saved setting as the answer. It then offers to save your answers, and asks before stage two. A run given every option asks nothing. Why the tool works this way is in [`docs/architecture.md`](docs/architecture.md).
+Each command reads its settings, such as the network, `mainnet` or `testnet`, and the vote account's address, from its options. When a run leaves even one option out, the tool asks for each one left out, and offers your saved setting as the answer. It then offers to save your answers, and asks before stage two. A run given every option asks nothing. Each run ends with a command, on a line of its own, that gives every option the run had, for you to copy and run again later. Why the tool works this way is in [`docs/architecture.md`](docs/architecture.md).
 
 ---
 
@@ -66,7 +66,7 @@ cd ~/x1-validator-services
 nvm exec 24 node x1-validator-harvest-earnings/src/cli.js harvest
 ```
 
-The tool first prints its notice about blind signing. Then it asks for each setting, with its saved setting, or the shipped default, in brackets: press Enter to take it. The first time, the vote account and the recipient, the wallet the harvest goes to, have no saved setting, so you type them. On a validator that `x1console` set up, `solana address -k ~/.config/solana/vote.json` prints the vote account's address. Next, the tool offers to save your answers in your settings file, as the answers the next run offers. It saves them only if you answer `y`.
+The tool first prints its notice about blind signing. Then it asks for each setting, with its saved setting, or the shipped default, in brackets: press Enter to take it. The first is the network the validator runs on: press Enter for `testnet`, the shipped default, or type `mainnet` for a validator on mainnet. The first time, the vote account and the recipient, the wallet the harvest goes to, have no saved setting, so you type them. On a validator that `x1console` set up, `solana address -k ~/.config/solana/vote.json` prints the vote account's address. Next, the tool offers to save your answers in your settings file, as the answers the next run offers. It saves them only if you answer `y`.
 
 Stage one then prints what it found:
 
@@ -91,6 +91,15 @@ Harvestable is the most you can harvest: the balance, less the rent-exempt minim
 The tool asks for the amount to harvest, in XNT, or `all`, the answer an empty line gives, for everything harvestable. An amount above that is refused, with the figures, and asked for again. Then it prints what stage two withdraws, and asks `Withdraw it now? [y/N]`. Only `y` starts stage two.
 
 Stage two runs the `solana` CLI's `withdraw-from-vote-account`, which asks the Ledger to sign. Approve the withdrawal on the Ledger's screen. Once the network confirms it, the tool prints what it harvested, and both new balances.
+
+Last, the tool prints a command that runs the same harvest again, with every option the run had, your answers and the amount included, on a line of its own:
+
+```text
+To run this again later, with the same options:
+~/x1-validator-services/x1-validator-harvest-earnings/bin/x1-validator-harvest-earnings harvest --network testnet --vote-account <the vote account's address> --recipient <the wallet's address> --authorized-withdrawer "usb://ledger?key=0" --fee-payer "usb://ledger?key=0" --amount all
+```
+
+Copy it to harvest the same way later: given every option, it asks nothing, as [Harvest Without Questions](#harvest-without-questions) says. It names the tool's launcher by its path, so it runs in any folder. Every run ends with such a command once it has its settings, even a run that stopped, and `balance` too. A run that stopped before it had an amount leaves `--amount` out, and the command asks for it.
 
 If the `solana` CLI stops with an error, run `balance`, below, before you try again: a withdrawal can go through even when the CLI stops before it sees the network confirm it.
 
@@ -118,7 +127,7 @@ Ubuntu's default profile adds `~/.local/bin` to your PATH as you log in, if the 
 
 #### See What You Can Harvest
 
-`balance` runs stage one alone, without the recipient and the signers. It asks for the rpc url and the vote account, offering your saved settings, prints the vote account's figures, and changes nothing:
+`balance` runs stage one alone, without the recipient and the signers. It asks for the network and the vote account, offering your saved settings, prints the vote account's figures, and changes nothing:
 
 ```bash
 x1-validator-harvest-earnings balance
@@ -132,15 +141,25 @@ x1-validator-harvest-earnings balance
 x1-validator-harvest-earnings harvest --amount all
 ```
 
+#### Harvest on Mainnet
+
+`--network` names the X1 network the validator runs on: `testnet`, the shipped default, or `mainnet`. The tool reads the vote account through that network's public rpc, `https://rpc.testnet.x1.xyz` or `https://rpc.mainnet.x1.xyz`, and has the `solana` CLI send the withdrawal there. For a validator on mainnet:
+
+```bash
+x1-validator-harvest-earnings harvest --network mainnet
+```
+
+To make mainnet the answer the network's question offers, answer yes when the tool offers to save your answers.
+
 #### Harvest Without Questions
 
 A run given every option asks nothing: not the settings, not whether to save them, and not whether to start stage two. Stage one runs, the amount is checked against what's harvestable, and stage two starts. With a Ledger, your approval on its screen is then the one stop. With a keypair file, nothing stops the withdrawal. Put the vote account's address in place of `VOTE_ACCOUNT`, and the wallet's in place of `WALLET`:
 
 ```bash
-x1-validator-harvest-earnings harvest --rpc-url https://rpc.testnet.x1.xyz --vote-account VOTE_ACCOUNT --recipient WALLET --authorized-withdrawer "usb://ledger?key=0" --fee-payer "usb://ledger?key=0" --amount 12.5
+x1-validator-harvest-earnings harvest --network testnet --vote-account VOTE_ACCOUNT --recipient WALLET --authorized-withdrawer "usb://ledger?key=0" --fee-payer "usb://ledger?key=0" --amount 12.5
 ```
 
-Each option's value is checked before anything is read: a value that doesn't fit its setting stops the run, with what it must be. The quotes around `usb://ledger?key=0` keep the shell from reading its `?` as a pattern of file names.
+Each option's value is checked before anything is read: a value that doesn't fit its setting stops the run, with what it must be. The quotes around `usb://ledger?key=0` keep the shell from reading its `?` as a pattern of file names. The command each run ends with, as [Run](#run) shows, is such a command, with your own values.
 
 ---
 
@@ -152,7 +171,7 @@ A setting is only the answer the tool offers at its question. The tool uses a se
 
 | Setting | Option | Shipped default | What it is |
 | ------- | ------ | --------------- | ---------- |
-| `rpcUrl` | `--rpc-url` | `https://rpc.testnet.x1.xyz` | The rpc the tool reads the vote account through, and the `solana` CLI sends the withdrawal to. |
+| `network` | `--network` | `testnet` | The X1 network the validator runs on, `mainnet` or `testnet`. The tool reads the vote account through that network's public rpc, and the `solana` CLI sends the withdrawal there. To use another rpc that serves the network, such as one of your own, give its url instead. |
 | `voteAccount` | `--vote-account` | none | The vote account's address. |
 | `recipient` | `--recipient` | none | The wallet's address. |
 | `authorizedWithdrawer` | `--authorized-withdrawer` | `usb://ledger?key=0` | Who signs as the withdraw authority: a Ledger, as `usb://ledger?key=0` for its first Solana account, `?key=1` for the second, and so on, or a keypair file's path. |
@@ -174,7 +193,7 @@ nvm install 24
 nvm exec 24 npm ci --omit=dev --ignore-scripts
 ```
 
-`nvm install 24` installs the newest release of Node.js 24, since the new code may need a newer one than you have. Your settings file stays as it is.
+`nvm install 24` installs the newest release of Node.js 24, since the new code may need a newer one than you have. `git pull` leaves your settings file as it is: when an update needs you to change it, the tool's [`breaking-changes.txt`](breaking-changes.txt) says how, and the pull prints it.
 
 ---
 
@@ -182,7 +201,7 @@ nvm exec 24 npm ci --omit=dev --ignore-scripts
 
 - The tool never holds a key. The `solana` CLI asks the Ledger, or reads the keypair file, to sign, and the tool only passes it the signer's place.
 - With blind signing on, the Ledger can sign a transaction without showing what it holds. So check what stage two withdraws, which the tool prints before it asks, before you approve on the Ledger.
-- Your settings file holds addresses, which anyone can read on the network, and no key. The tool writes it so that only your account can read it, and `git` ignores it.
+- Your settings file holds addresses, which anyone can read on the network. It holds no key, unless the network you save is the url of an rpc that carries one, as a private rpc's url does. The tool writes it so that only your account can read it, and `git` ignores it. The command each run ends with holds the same values, so share it only as you would the file.
 
 ---
 

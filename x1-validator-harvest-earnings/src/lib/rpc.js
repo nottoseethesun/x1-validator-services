@@ -13,10 +13,32 @@
  *
  * A message names only the rpc url's origin, never its path, which can
  * hold an api key, as a private rpc's url does.
+ *
+ * The network setting names the rpc: mainnet or testnet, for that X1
+ * network's public rpc, or another rpc's url. rpcUrlOf gives the url.
  */
 
 /** How long a read waits for the rpc's answer. */
 export const RPC_TIMEOUT_MS = 30_000;
+
+/**
+ * Each X1 network's public rpc, the one x1console's network.sh points the
+ * solana CLI at.
+ */
+const NETWORK_RPC_URLS = new Map([
+  ["mainnet", "https://rpc.mainnet.x1.xyz"],
+  ["testnet", "https://rpc.testnet.x1.xyz"],
+]);
+
+/**
+ * Gives the url of the rpc that the network setting names.
+ * @param {string} network  mainnet or testnet, for that network's public
+ *   rpc, or another rpc's url, which is given back as it is.
+ * @returns {string} The rpc's url.
+ */
+export function rpcUrlOf(network) {
+  return NETWORK_RPC_URLS.get(network) ?? network;
+}
 
 /** The program that owns every vote account. */
 export const VOTE_PROGRAM = "Vote111111111111111111111111111111111111111";
@@ -145,7 +167,8 @@ export async function readVoteAccount(host, rpcUrl, address) {
     throw new Error(
       `No account exists at ${address}, on the network the rpc at ` +
         `${origin} serves. Check the vote account's address, and that the ` +
-        "rpc serves the network the validator runs on, testnet or mainnet.",
+        "network you gave is the one the validator runs on, mainnet or " +
+        "testnet.",
     );
   }
   if (account.owner !== VOTE_PROGRAM) {

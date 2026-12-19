@@ -39,8 +39,7 @@ import {
 import { parseAmountOption } from "./amount.js";
 import { runBalance } from "./balance.js";
 import { runHarvest } from "./harvest.js";
-
-const PROGRAM_NAME = "x1-validator-harvest-earnings";
+import { PROGRAM_NAME } from "./report.js";
 
 const PURPOSE =
   "Harvests an X1 validator's earnings: withdraws XNT from its vote " +
@@ -97,27 +96,32 @@ const EXAMPLES = {
   balance: `
 Examples:
   x1-validator-harvest-earnings balance
-      Asks for the rpc url and the vote account, offering your saved
+      Asks for the network and the vote account, offering your saved
       settings as the answers, and offers to save your answers. Then
       prints what the vote account holds, what it must keep, and what
-      it can give.
-  x1-validator-harvest-earnings balance --rpc-url https://rpc.testnet.x1.xyz --vote-account VOTE_ACCOUNT
-      Asks nothing, and prints the same, such as from a script. Put the
-      vote account's address in place of VOTE_ACCOUNT.`,
+      it can give. Last, it prints a command that does the same again
+      later, without the questions.
+  x1-validator-harvest-earnings balance --network mainnet --vote-account VOTE_ACCOUNT
+      Asks nothing, and prints the same for a validator on mainnet, such
+      as from a script. Put the vote account's address in place of
+      VOTE_ACCOUNT.`,
   harvest: `
 Examples:
   x1-validator-harvest-earnings harvest
       Asks for each setting, offering your saved settings as the
       answers, and offers to save your answers. Then stage one prints
       what the vote account holds and can give, and asks how much to
-      harvest. Stage two starts once you answer yes.
+      harvest. Stage two starts once you answer yes. Last, it prints a
+      command that harvests the same again later, without the
+      questions.
   x1-validator-harvest-earnings harvest --amount all
       The same, but harvests everything the vote account can give,
       without asking for the amount.
-  x1-validator-harvest-earnings harvest --rpc-url https://rpc.testnet.x1.xyz --vote-account VOTE_ACCOUNT --recipient WALLET --authorized-withdrawer "usb://ledger?key=0" --fee-payer "usb://ledger?key=0" --amount 12.5
-      Asks nothing: stage one, then stage two, which waits only for
-      your approval on the Ledger. Put the vote account's address in
-      place of VOTE_ACCOUNT, and the wallet's in place of WALLET.`,
+  x1-validator-harvest-earnings harvest --network mainnet --vote-account VOTE_ACCOUNT --recipient WALLET --authorized-withdrawer "usb://ledger?key=0" --fee-payer "usb://ledger?key=0" --amount 12.5
+      Asks nothing: on mainnet, stage one, then stage two, which waits
+      only for your approval on the Ledger. Put the vote account's
+      address in place of VOTE_ACCOUNT, and the wallet's in place of
+      WALLET.`,
 };
 
 /** The exit codes, as the help shows them, after the options. */
@@ -213,7 +217,7 @@ function settingParser(makers, name) {
 }
 
 /**
- * Adds the options that give the rpc url and the vote account, which
+ * Adds the options that give the network and the vote account, which
  * both commands take.
  * @param {Command} command  The command.
  * @param {Makers} makers  The makers.
@@ -222,9 +226,10 @@ function settingParser(makers, name) {
 function addVoteAccountOptions(command, makers) {
   return command
     .option(
-      "--rpc-url <url>",
-      "the rpc to read the vote account through",
-      settingParser(makers, "rpcUrl"),
+      "--network <network>",
+      "the X1 network, mainnet or testnet, whose public rpc the tool " +
+        "uses, or the url of another rpc that serves it",
+      settingParser(makers, "network"),
     )
     .option(
       "--vote-account <address>",

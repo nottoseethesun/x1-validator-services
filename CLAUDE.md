@@ -72,6 +72,7 @@ x1-validator-private-rpc/
   app-data/, logs/, tmp/ made on the validator; git ignores them
 x1-validator-harvest-earnings/
   README.md              the feature's use
+  breaking-changes.txt   each change an install must act on when it updates, as private-rpc's
   app-config/            shipped settings, their schema and an example; per-install overrides, which its save question writes
   docs/                  its commands, its architecture and its engineering reference
   bin/                   its launcher, the same script as every feature's

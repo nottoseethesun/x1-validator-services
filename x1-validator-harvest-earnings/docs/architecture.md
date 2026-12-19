@@ -13,6 +13,7 @@ Why the tool works as it does. The tool's [README](../README.md) says how to run
 - [Two Stages](#two-stages)
 - [When the Tool Asks](#when-the-tool-asks)
 - [Saving the Settings](#saving-the-settings)
+- [The Command for Later](#the-command-for-later)
 - [Blind Signing](#blind-signing)
 
 ---
@@ -22,7 +23,7 @@ Why the tool works as it does. The tool's [README](../README.md) says how to run
 A harvest involves four parts besides the tool:
 
 - the vote account, which holds the earnings, and whose withdraw authority alone can move them out
-- an rpc, the json-rpc server through which the tool reads the vote account, and the `solana` CLI sends the withdrawal
+- an rpc, the json-rpc server through which the tool reads the vote account, and the `solana` CLI sends the withdrawal: the public rpc of the network the validator runs on, mainnet or testnet, or another rpc that serves it. The tool gives the `solana` CLI the url it read through, so the withdrawal goes to the network whose figures stage one printed, whatever network the CLI's own settings name
 - the `solana` CLI, which `x1console` installs on the validator, and which builds the withdrawal, has it signed, sends it, and waits until the network confirms it
 - the signer: a Ledger that holds the withdraw authority's key, or a keypair file
 
@@ -80,6 +81,16 @@ Each answer and each option's value is checked against the same rule as the sett
 A run that asked questions offers to save its settings, once it has them all, before stage one. Only `y` or `yes` saves. When the file already holds them, the tool says so and asks nothing. The amount is never saved, since each harvest picks its own.
 
 The file keeps only the settings that differ from the shipped defaults, and any notes in it. So when an update changes a default, the new default reaches every setting you never changed. The tool writes the file whole or not at all, with a new file that it renames into place, so a run that stops partway leaves the old file.
+
+---
+
+## The Command for Later
+
+Each run ends with a command that runs it again: the launcher, the command, and an option for each value the run had, its answers and the amount included. The tool prints it last, on a line of its own, for copying. It prints it however the run ends, once the run has its settings, since a run that stopped, such as at an rpc that didn't answer, is often the one to run again. A value the run never had, such as the amount of a harvest that stopped in stage one, is left out, and the command asks for it.
+
+The command names the launcher by its path, with the home folder as `~`, so it runs in any folder, whether or not the launcher is linked into one on the PATH. A value goes in double quotes when it holds a character that the shell reads, such as the `?` of a Ledger's url. No setting's rule allows a character that the shell still reads inside double quotes, so the shell hands the tool each value as the run had it.
+
+A harvest's command gives every option, so it asks nothing, as any run given every option. It also gives the network as the run had it. When that's the url of an rpc whose path holds an api key, the command holds the key, while the tool's messages name only an rpc's origin.
 
 ---
 

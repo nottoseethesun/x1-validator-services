@@ -22,7 +22,7 @@
 import { mustSucceed } from "../../../x1-validator-private-rpc/src/lib/command-result.js";
 import { homePath } from "../../../x1-validator-private-rpc/src/cli/feature-paths.js";
 import { readHarvestFigures } from "../lib/harvestable.js";
-import { readBalance } from "../lib/rpc.js";
+import { readBalance, rpcUrlOf } from "../lib/rpc.js";
 import { formatXnt } from "../lib/xnt.js";
 import {
   amountLamports,
@@ -31,12 +31,12 @@ import {
   keptText,
 } from "./amount.js";
 import { asksQuestions, chooseSettings } from "./choose-settings.js";
-import { figureRows, printRows } from "./report.js";
+import { figureRows, printCommandForLater, printRows } from "./report.js";
 import { offerToSave } from "./save-settings.js";
 
 /** The settings harvest uses, in the order it asks for them. */
 export const HARVEST_SETTINGS = [
-  "rpcUrl",
+  "network",
   "voteAccount",
   "recipient",
   "authorizedWithdrawer",
@@ -64,7 +64,8 @@ function signerArgument(host, signer) {
 /**
  * Builds the solana CLI's withdrawal.
  * @param {object} host  The host.
- * @param {object} chosen  The run's settings.
+ * @param {object} chosen  The run's settings, with the url of the rpc
+ *   their network names.
  * @param {bigint} lamports  The amount.
  * @returns {string[]} The CLI's arguments.
  */
@@ -211,36 +212,44 @@ async function stageTwo(run, chosen, lamports) {
 }
 
 /**
- * Runs harvest.
+ * Runs harvest. Once it has its settings, it ends with the command that
+ * runs it again later, however it ends: with the amount, once the run
+ * has one.
  * @param {object} run  The run.
  * @param {object} options  commander's options.
  * @returns {Promise<number>} The exit code.
  */
 export async function runHarvest(run, options) {
   const asks = asksQuestions(options, [...HARVEST_SETTINGS, "amount"]);
-  const chosen = await chooseSettings(run, HARVEST_SETTINGS, options);
-  if (asks) {
-    await offerToSave(run, chosen);
+  const settings = await chooseSettings(run, HARVEST_SETTINGS, options);
+  let amount = options.amount;
+  try {
+    if (asks) {
+      await offerToSave(run, settings);
+    }
+    const chosen = { ...settings, rpcUrl: rpcUrlOf(settings.network) };
+    const figures = await stageOne(run, chosen);
+    if (figures.harvestable === 0n) {
+      run.err(`There's nothing to harvest. ${keptText(figures)}`);
+      return 1;
+    }
+    amount ??= await askAmount(run.prompts, figures);
+    const problem = amountProblem(amount, figures);
+    if (problem !== "") {
+      run.err(problem);
+      return 1;
+    }
+    const lamports = amountLamports(amount, figures);
+    run.out(
+      `Stage two withdraws ${formatXnt(lamports)} XNT from ` +
+        `${chosen.voteAccount} to ${chosen.recipient}.`,
+    );
+    if (asks && (await run.prompts.ask("Withdraw it now?")) !== true) {
+      run.out("Nothing was withdrawn.");
+      return 1;
+    }
+    return await stageTwo(run, chosen, lamports);
+  } finally {
+    printCommandForLater(run, "harvest", { ...settings, amount });
   }
-  const figures = await stageOne(run, chosen);
-  if (figures.harvestable === 0n) {
-    run.err(`There's nothing to harvest. ${keptText(figures)}`);
-    return 1;
-  }
-  const amount = options.amount ?? (await askAmount(run.prompts, figures));
-  const problem = amountProblem(amount, figures);
-  if (problem !== "") {
-    run.err(problem);
-    return 1;
-  }
-  const lamports = amountLamports(amount, figures);
-  run.out(
-    `Stage two withdraws ${formatXnt(lamports)} XNT from ` +
-      `${chosen.voteAccount} to ${chosen.recipient}.`,
-  );
-  if (asks && (await run.prompts.ask("Withdraw it now?")) !== true) {
-    run.out("Nothing was withdrawn.");
-    return 1;
-  }
-  return stageTwo(run, chosen, lamports);
 }

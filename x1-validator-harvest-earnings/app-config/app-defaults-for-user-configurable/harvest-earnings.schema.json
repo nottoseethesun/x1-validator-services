@@ -11,17 +11,17 @@
       "type": "string"
     }
   },
-  "required": ["rpcUrl", "authorizedWithdrawer", "feePayer"],
+  "required": ["network", "authorizedWithdrawer", "feePayer"],
   "properties": {
     "$schema": {
       "description": "Points editors at this schema.",
       "type": "string"
     },
-    "rpcUrl": {
-      "title": "Rpc url",
-      "description": "The rpc the tool reads the vote account through, and the solana CLI sends the withdrawal to, such as https://rpc.testnet.x1.xyz, X1's testnet rpc. Its url is http or https, then a hostname or an ip address, and maybe a port and a path.",
+    "network": {
+      "title": "Network",
+      "description": "The X1 network the validator runs on: mainnet or testnet. The tool reads the vote account through that network's public rpc, and the solana CLI sends the withdrawal there. To use another rpc that serves the network, such as one of your own, give its url instead: http or https, then a hostname or an ip address, and maybe a port and a path.",
       "type": "string",
-      "pattern": "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+      "pattern": "^(mainnet|testnet|https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?)$"
     },
     "voteAccount": {
       "title": "Vote account",
