@@ -1,0 +1,5 @@
+{
+  "$schema": "../app-defaults-for-user-configurable/harvest-earnings.schema.json",
+  "voteAccount": "YOUR_VOTE_ACCOUNT",
+  "recipient": "YOUR_WALLET"
+}

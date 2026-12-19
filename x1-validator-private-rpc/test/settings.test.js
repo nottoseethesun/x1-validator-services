@@ -37,7 +37,7 @@ test("without an override, the shipped file's values load, without $schema or it
   const shippedFile = path.join(
     configDir,
     "app-defaults-for-user-configurable",
-    "private-rpc.json",
+    "private-rpc.config.json",
   );
   const { $schema, ...values } = JSON.parse(
     fs.readFileSync(shippedFile, "utf8"),

@@ -14,16 +14,15 @@
  * it gets here: on 20.0.0, the upgrade check does, through ora.
  */
 
-import { readFileSync } from "node:fs";
+import { readProjectPackage } from "./project-package.js";
 
 /**
  * Reads the oldest Node.js the project supports, from `engines` in the
- * root package.json, which it finds from this file's own location.
+ * root package.json.
  * @returns {{major: number, minor: number}}
  */
 export function oldestNode() {
-  const packageUrl = new URL("../../../package.json", import.meta.url);
-  const range = JSON.parse(readFileSync(packageUrl, "utf8")).engines.node;
+  const range = readProjectPackage().engines.node;
   const parts = range.startsWith(">=") ? range.slice(2).split(".") : [];
   if (parts.length === 0 || parts.some((part) => !/^\d+$/.test(part))) {
     throw new Error(

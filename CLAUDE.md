@@ -8,6 +8,8 @@ X1 Validator Services is a home for features whose code runs on an X1 validator 
 
 The first feature is x1-validator-private-rpc. It's a command-line tool that makes the validator's rpc private and puts it behind an https url that carries an api key. Its `apply` command sets all of that up on the validator. Its design is in its `docs/architecture.md` and `docs/engineering.md`.
 
+The second feature is x1-validator-harvest-earnings. It's a command-line tool that withdraws the validator's earnings from its vote account to a wallet, through the `solana` CLI, and leaves in the account what the X1 network makes it keep. It imports x1-validator-private-rpc's host, prompts and settings loader rather than holding copies. Its design is in its `docs/architecture.md` and `docs/engineering.md`.
+
 ## Conventions
 
 [LP Ranger](https://github.com/nottoseethesun/lp-ranger)'s conventions are the authority for this project. They cover code style, tests, the gate, security, docs, the `git` workflow and how to work with the owner. The gate is the set of checks that must pass before every commit and every push, `npm run check` here. Read LP Ranger's conventions in this order:
@@ -23,6 +25,7 @@ Skip what belongs to LP Ranger's own domain: EVM, chains, pools and positions, i
 - **ES modules.** Every file is an ES module. Translate LP Ranger's CommonJS examples: `import` and `export`, file extensions in relative imports, and `fileURLToPath(import.meta.url)` where LP Ranger uses `__dirname`.
 - **Node.js versions.** The whole project, its features and its tools, supports one range: Node.js 24 or newer, as `engines`, `>=24`, in `package.json` says. CI tests the two long-term-support majors in that range, on the newest release of each: the newest major, 26 now, and the one two majors before it, 24. Every script and every `npm run` target must run on both. On a validator, the features run on the older one, 24, since a validator can't always move to the newest at once. `x1console`'s own Node.js 20.0.0 stays there too, for `x1console`'s scripts, and `nvm` holds both. eslint-plugin-n holds all the code to the oldest version `engines` allows. No tool, the build included, pins a Node.js version: `engines` takes a minor only when a tool truly needs one. The scripts in `scripts/`, the features' programs and the system test's container take the minimum from `engines`, and each script and program stops on an older Node.js. When a newer major becomes long-term-support, `engines`, the Node.js versions in the three workflows, CI, Security Audit and System Test, and the docs move up together. Each validator then adds, with `nvm`, the major `engines` now names, and runs `npm ci` and `apply` on it, as a feature's Update steps say.
 - **Names that outlive a version.** Moving CI to newer versions, of Node.js or of anything else, never renames a file, a job or a check. Each is named for its role, never for a version's number: CI's jobs are `check-oldest-nodejs-supported` and `check-newest-nodejs-supported`. So a move changes only the version numbers, and the checks the branch protection requires keep their names.
+- **Json config files end in `config.json`.** A json file that holds settings for the project's own code has a name that ends in `config.json`: a feature's shipped defaults, its copyable example and the operator's own file, such as `private-rpc.config.json` and `private-rpc.example.config.json`. A schema and apply's dictionary describe settings rather than hold them, so they keep their names. The rule doesn't cover the config file of a tool someone else made, such as secretlint's `.secretlintrc.json`. `test/repo-rules.test.js` fails a settings file named otherwise.
 - **Runtime dependencies.** They are commander 15, Ajv 8, dotenv 18, and ora 10, which draws the terminal spinner. Every other package is a dev dependency.
 - **Only the entry point runs at load.** Every module other than a program's entry point only declares imports, constants, functions and exports. Two LP Ranger rules exist only because its modules read settings as they load, so they don't apply here: setting overrides before a module loads, and keeping diagnostic tools from importing shared modules.
 - **One repository, several features.** One `package.json` and one `node_modules` at the root serve every feature. Run every `npm` command from the root. Each feature's details go in its own `README.md`. The root `README.md` holds only what applies to the whole project.
@@ -53,6 +56,7 @@ docs/                    project-wide docs, the engineering reference among them
   claude/                guides for Claude Code, such as how to audit the English
 x1-validator-private-rpc/
   README.md              the feature's install steps and use
+  breaking-changes.txt   each change an install must act on when it updates, newest first, under its commit's date
   app-config/            shipped settings, their schema and apply's dictionary of the changes it can make on the machine; per-install overrides
   docs/                  its commands, its architecture, its engineering reference, and the manual domain setup
   examples/              a copyable example of each file apply renders
@@ -66,9 +70,18 @@ x1-validator-private-rpc/
   util/check-my-private-rpc/    a one-off check of the keyed url, a standalone tool
   test/                  its tests; helpers/ holds the fake hosts
   app-data/, logs/, tmp/ made on the validator; git ignores them
+x1-validator-harvest-earnings/
+  README.md              the feature's use
+  app-config/            shipped settings, their schema and an example; per-install overrides, which its save question writes
+  docs/                  its commands, its architecture and its engineering reference
+  bin/                   its launcher, the same script as every feature's
+  src/cli.js             its entry point
+  src/cli/               the commands' modules
+  src/lib/               the rpc reads, the harvestable amount, its settings, addresses and amounts
+  test/                  its tests; helpers/ holds the stand-in rpc and chain
 ```
 
-Entry points sit directly in a feature's `src/`, and standalone tools in its `util/`. Modules sit in folders under `src/`, grouped by the entry point that loads them, with shared ones in `src/lib/`. A new feature joins every check when it's added to `FEATURES` in `scripts/lint-targets.js`. It also needs a list of code-fuzzing changes, its `test/code-fuzzing.json`, with at least one entry, or the gate fails: `test/code-fuzzing.test.js` checks each feature's list.
+Entry points sit directly in a feature's `src/`, and standalone tools in its `util/`. Modules sit in folders under `src/`, grouped by the entry point that loads them, with shared ones in `src/lib/`. A new feature joins every check, `npm test` included, when it's added to `FEATURES` in `scripts/lint-targets.js`, and `test/project-files.test.js` fails a feature folder left out of it. It also needs a list of code-fuzzing changes, its `test/code-fuzzing.json`, with at least one entry, or the gate fails: `test/code-fuzzing.test.js` checks each feature's list.
 
 ## Commands
 

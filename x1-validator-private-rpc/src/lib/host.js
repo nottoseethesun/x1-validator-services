@@ -14,6 +14,9 @@
  * - the names of the programs that work in a folder, read from /proc
  * - picking a free port, and pausing
  *
+ * x1-validator-harvest-earnings, the project's second feature, uses this
+ * host too, to run the solana CLI, read the X1 rpc and save its settings.
+ *
  * Other modules' tests pass a stand-in with the same functions instead.
  * This module's own tests, in test/host.test.js, run these functions as
  * the test's user, with a stand-in for sudo and files in a temporary
@@ -41,10 +44,11 @@ import path from "node:path";
 import { mustSucceed } from "./command-result.js";
 
 /**
- * Names the tool in every request it makes. ACME servers require one,
- * by RFC 8555, and the other servers it asks see who's asking.
+ * Names the project in every request its tools make. ACME servers
+ * require one, by RFC 8555, and the other servers asked, such as an X1
+ * rpc, see who's asking.
  */
-const USER_AGENT = "x1-validator-private-rpc";
+const USER_AGENT = "x1-validator-services";
 
 /**
  * Runs a command and waits for it, capturing what it prints. A command

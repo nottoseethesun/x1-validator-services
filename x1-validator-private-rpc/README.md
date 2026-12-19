@@ -162,8 +162,8 @@ The tool reads your settings from one file, which it merges over its shipped def
 
 ```bash
 cd ~/x1-validator-services
-cp x1-validator-private-rpc/app-config/app-defaults-for-user-configurable/private-rpc.example.json \
-   x1-validator-private-rpc/app-config/user-configurable/private-rpc.json
+cp x1-validator-private-rpc/app-config/app-defaults-for-user-configurable/private-rpc.example.config.json \
+   x1-validator-private-rpc/app-config/user-configurable/private-rpc.config.json
 ```
 
 Then, in the copy, set `hostname` to the name from the last step, and `publicIp` to the validator's public ipv4 address, which `nginx` listens on. Or delete `publicIp`, to use the address the X1 network sees for your validator. Set `acmeEmail` to a contact address for Let's Encrypt, or delete it for none. Since June 2025, Let's Encrypt keeps no copy of the address, and sends no warning before a certificate expires. `ensure` warns you on Telegram instead, as [Alerts](#alerts) says. Let's Encrypt passes the address on to the mailing list system of ISRG, the nonprofit behind Let's Encrypt, as [Let's Encrypt's notice](https://letsencrypt.org/2025/06/26/expiration-notification-service-has-ended/) says. That system may send you an email about how to subscribe. [Configure](#configure) says where every setting is described, and what to run after you change one.
@@ -412,7 +412,7 @@ Two checks send no alert: whether the running validator carries `--private-rpc`,
 
 Once you have finished the [Run](#run) section above, you don't need to do anything more.  The following covers optional settings.
 
-Your settings go in `x1-validator-private-rpc/app-config/user-configurable/private-rpc.json`, the file [Set the Hostname](#set-the-hostname) made. The [README in its folder](app-config/user-configurable/README.md) says what the file holds, and where every setting is described. After changing any setting, run `apply` again. It rewrites what the change affects, such as `nginx`'s configuration. If you had turned private rpc off, run `turn-off-private-rpc` again once `apply` is done, since `apply` turns private rpc back on.
+Your settings go in `x1-validator-private-rpc/app-config/user-configurable/private-rpc.config.json`, the file [Set the Hostname](#set-the-hostname) made. The [README in its folder](app-config/user-configurable/README.md) says what the file holds, and where every setting is described. After changing any setting, run `apply` again. It rewrites what the change affects, such as `nginx`'s configuration. If you had turned private rpc off, run `turn-off-private-rpc` again once `apply` is done, since `apply` turns private rpc back on.
 
 One setting you may want to change is `rateLimitRequestsPerSecond`: how many keyed requests a second `nginx` forwards to the rpc, all keys together. If your clients get 429 Too Many Requests, raising it lets more of their requests through, but each one competes with voting, as [What the Tool Is For](#what-the-tool-is-for) explains.
 
@@ -436,10 +436,13 @@ The tool may be updated manually either from a release or from the newest code f
 
 An update can raise the Node.js version the tool needs. The tool's `cron` lines and its `git` hook each start the tool with the full path of the Node.js that ran the last `apply`, so after such an update they still name the older Node.js. The tool checks its Node.js before anything else, so every run they start stops at once. Then `ensure` puts no flag back, and neither it nor the key count check sends an alert. So run `apply` as soon as the new code and its packages are installed: `apply` rewrites the lines and the hook when they name another Node.js, or an old path to the tool.
 
-From the project root, get the new code with `git pull`. Then install the newest release of Node.js 24, beside any older one, with `nvm install 24`, since the new code may need a newer release than the one you have. When `nvm` holds that release already, the command installs nothing. Install the tool's Node.js packages on that release with `npm ci`, as the project's [Get the Code](../README.md#get-the-code) does. Last, run `apply` on that release, so that the `cron` lines and the hook name it. Each step, in order:
+An update can also need a step of your own, such as renaming a file. [`breaking-changes.txt`](breaking-changes.txt), in the tool's folder, lists each such change, newest first, under the date of the commit that made it, with its step. When `git pull` changes the file, the project's `post-merge` hook prints it. Do the step of each new entry before you go on.
+
+From the project root, have `git` run the project's own hooks, from its `.husky` folder, as the project's [Get the Code](../README.md#get-the-code) does, so that `git pull` can print `breaking-changes.txt`. Then get the new code with `git pull`, and install the newest release of Node.js 24, beside any older one, with `nvm install 24`, since the new code may need a newer release than the one you have. When `nvm` holds that release already, the command installs nothing. Install the tool's Node.js packages on that release with `npm ci`, as the project's [Get the Code](../README.md#get-the-code) does. Last, run `apply` on that release, so that the `cron` lines and the hook name it. Each step, in order:
 
 ```bash
 cd ~/x1-validator-services
+git config core.hooksPath .husky
 git pull
 nvm install 24
 nvm exec 24 npm ci --omit=dev --ignore-scripts

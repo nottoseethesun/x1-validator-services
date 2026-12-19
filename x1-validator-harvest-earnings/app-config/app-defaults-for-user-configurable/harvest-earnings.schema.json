@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "harvest-earnings.schema.json",
+  "title": "x1-validator-harvest-earnings settings",
+  "description": "Every setting the tool reads. Each one is the answer the tool offers at its question, unless the command line gives the setting. An override file may set any of them, and nothing else but notes, keys that start with _. voteAccount and recipient have no shipped value.",
+  "type": "object",
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": {
+      "description": "A note. The tool skips it.",
+      "type": "string"
+    }
+  },
+  "required": ["rpcUrl", "authorizedWithdrawer", "feePayer"],
+  "properties": {
+    "$schema": {
+      "description": "Points editors at this schema.",
+      "type": "string"
+    },
+    "rpcUrl": {
+      "title": "Rpc url",
+      "description": "The rpc the tool reads the vote account through, and the solana CLI sends the withdrawal to, such as https://rpc.testnet.x1.xyz, X1's testnet rpc. Its url is http or https, then a hostname or an ip address, and maybe a port and a path.",
+      "type": "string",
+      "pattern": "^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$"
+    },
+    "voteAccount": {
+      "title": "Vote account",
+      "description": "The validator's vote account, which holds its earnings. On a validator that x1console set up, solana address -k ~/.config/solana/vote.json prints it.",
+      "$ref": "#/$defs/address"
+    },
+    "recipient": {
+      "title": "Recipient",
+      "description": "The wallet the harvest goes to.",
+      "$ref": "#/$defs/address"
+    },
+    "authorizedWithdrawer": {
+      "title": "Withdraw authority's signer",
+      "description": "Who signs as the vote account's withdraw authority, the one address that can withdraw from it, as the solana CLI's --authorized-withdrawer takes it.",
+      "$ref": "#/$defs/signer"
+    },
+    "feePayer": {
+      "title": "Fee payer's signer",
+      "description": "Who pays the withdrawal's fee, as the solana CLI's --fee-payer takes it. It's often the withdraw authority's signer too.",
+      "$ref": "#/$defs/signer"
+    }
+  },
+  "$defs": {
+    "address": {
+      "description": "An address is 32 bytes in base58, as solana address prints it: 32 to 44 letters and digits, without 0, O, I or l.",
+      "type": "string",
+      "pattern": "^[1-9A-HJ-NP-Za-km-z]{32,44}$"
+    },
+    "signer": {
+      "description": "A signer is a Ledger, as usb://ledger?key=0 for the first Solana account on it, ?key=1 for the second, and so on, or the path of a keypair file, which starts with / or ~/, such as ~/.config/solana/id.json.",
+      "type": "string",
+      "pattern": "^(usb://ledger(/[1-9A-HJ-NP-Za-km-z]{32,44})?(\\?key=[0-9]{1,10}(/[0-9]{1,10})?)?|(/|~/)[A-Za-z0-9._/-]+)$"
+    }
+  }
+}

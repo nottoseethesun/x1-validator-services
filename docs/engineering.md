@@ -2,7 +2,7 @@
 
 X1 Validator Services holds features, tools whose code runs on an X1 validator, each in a folder of its own. This is the reference for the engineering they share. The gate, `npm run check`, runs the checks that must pass before every commit. This doc covers the gate and each of its checks, the lists of files the checks read, and the rules every test follows. It also covers the scripts behind the `npm` commands, the `npm` that installs the project's packages, CI, and the system test, which runs a feature on a real system in an LXD container. The project needs Node.js 24 or newer, as [Node.js Versions](#nodejs-versions) explains.
 
-Each feature's own design is in its folder. For x1-validator-private-rpc, read [`architecture.md`](../x1-validator-private-rpc/docs/architecture.md), then [`engineering.md`](../x1-validator-private-rpc/docs/engineering.md).
+Each feature's own design is in its folder. For x1-validator-private-rpc, read [`architecture.md`](../x1-validator-private-rpc/docs/architecture.md), then [`engineering.md`](../x1-validator-private-rpc/docs/engineering.md). For x1-validator-harvest-earnings, read [`architecture.md`](../x1-validator-harvest-earnings/docs/architecture.md), then [`engineering.md`](../x1-validator-harvest-earnings/docs/engineering.md).
 
 Other references:
 
@@ -27,7 +27,7 @@ Other references:
 - [The System Test](#the-system-test)
 - [The Scripts' Command Lines](#the-scripts-command-lines)
 - [`npm` 12](#npm-12)
-- [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci)
+- [The `git` Hooks and CI](#the-git-hooks-and-ci)
 
 ---
 
@@ -77,7 +77,7 @@ Every stage but the tests, the coverage verdict and code-fuzzing is written down
 
 ### Node.js Versions
 
-The whole project, its features and its tools, supports one range of Node.js versions: 24 or newer, as `engines`, `>=24`, in `package.json` says. CI tests the two long-term-support majors in that range, on the newest release of each: the newest major, 26, and the one two majors before it, 24. Every script and every `npm` command runs on both. On a validator, the features run on 24, the older major, since a validator can't always move to the newest at once. They run beside Node.js 20.0.0, on which `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts. No tool pins a version, and `engines` names no minor, since the project's code needs no later release than 24.0.0. Every script reads that minimum from `engines`, through the feature's `src/lib/node-version.js`, which the feature's programs use too, so the two can't drift. On an older version, a script stops. eslint-plugin-n reads the minimum from `engines` too, and the lint fails code that uses an api or syntax newer than that. `npm` 12, which installs the packages on a development machine and in CI, needs a later release of 24 than that minimum, as [`npm` 12](#npm-12) says. When a newer major becomes long-term-support, `engines`, the Node.js versions in the three workflows, CI, Security Audit and System Test, and the docs move up together, and CI's jobs keep their names, as [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) says.
+The whole project, its features and its tools, supports one range of Node.js versions: 24 or newer, as `engines`, `>=24`, in `package.json` says. CI tests the two long-term-support majors in that range, on the newest release of each: the newest major, 26, and the one two majors before it, 24. Every script and every `npm` command runs on both. On a validator, the features run on 24, the older major, since a validator can't always move to the newest at once. They run beside Node.js 20.0.0, on which `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts. No tool pins a version, and `engines` names no minor, since the project's code needs no later release than 24.0.0. Every script reads that minimum from `engines`, through x1-validator-private-rpc's `src/lib/node-version.js`, which every feature's programs use too, so they can't drift. On an older version, a script stops. eslint-plugin-n reads the minimum from `engines` too, and the lint fails code that uses an api or syntax newer than that. `npm` 12, which installs the packages on a development machine and in CI, needs a later release of 24 than that minimum, as [`npm` 12](#npm-12) says. When a newer major becomes long-term-support, `engines`, the Node.js versions in the three workflows, CI, Security Audit and System Test, and the docs move up together, and CI's jobs keep their names, as [The `git` Hooks and CI](#the-git-hooks-and-ci) says.
 
 ### Reports
 
@@ -124,7 +124,7 @@ Tests are files ending in `.test.js` in a test folder that `scripts/lint-targets
 
 Tests of the shipped settings end in `.config-values.test.js`, and the gate runs them before the rest. A bad shipped value would make many tests fail, and running these first names the cause.
 
-A test that never finishes, such as one that waits for a promise that never resolves, would hold the whole run open: from Node.js 24 on, the test runner keeps a test file's process running until each of its tests has finished. So the gate's test stages and `npm test` give each test a minute, with the runner's option `--test-timeout=60000`, which `scripts/_test-files.js` holds. A test still running after a minute fails, by name, and the rest of its file runs. The runner's summary counts such a test as cancelled, not failed, and lists it among the failing tests, with "test timed out after 60000ms". The limit is for each test, not for a `describe` group or a file. The slowest test takes about four seconds on CI. No test's limit can end two kinds of hang. A test that holds the thread, such as one in a synchronous loop that never ends, or one blocked in a `spawnSync` whose program never exits, keeps the limit's timer from firing, so the runner can't stop it. A test file that leaves a timer running never exits after its last test. In CI, the check job's 20-minute cap ends either, as [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) says. Locally, the gate waits until you stop it with Ctrl-C, so a gate that never finishes points to a test file still running.
+A test that never finishes, such as one that waits for a promise that never resolves, would hold the whole run open: from Node.js 24 on, the test runner keeps a test file's process running until each of its tests has finished. So the gate's test stages and `npm test` give each test a minute, with the runner's option `--test-timeout=60000`, which `scripts/_test-files.js` holds. A test still running after a minute fails, by name, and the rest of its file runs. The runner's summary counts such a test as cancelled, not failed, and lists it among the failing tests, with "test timed out after 60000ms". The limit is for each test, not for a `describe` group or a file. The slowest test takes about four seconds on CI. No test's limit can end two kinds of hang. A test that holds the thread, such as one in a synchronous loop that never ends, or one blocked in a `spawnSync` whose program never exits, keeps the limit's timer from firing, so the runner can't stop it. A test file that leaves a timer running never exits after its last test. In CI, the check job's 20-minute cap ends either, as [The `git` Hooks and CI](#the-git-hooks-and-ci) says. Locally, the gate waits until you stop it with Ctrl-C, so a gate that never finishes points to a test file still running.
 
 Every test follows the same rules:
 
@@ -165,7 +165,7 @@ When a new test is written to catch a bug, add the change that bug would make as
 
 ## The System Test
 
-The tests above hand the feature a stand-in for the system, so none of them shows that the real `apt`, `systemd`, `nginx`, `ufw` and `cron` behave as the feature expects. The system test does. `npm run test:system` runs x1-validator-private-rpc end to end on a real Ubuntu 24.04 system, with `systemd`, in a throwaway LXD container. It runs on the development machine, or on GitHub's runner when someone starts the System Test workflow, which [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) describes. It never runs on a validator, and it isn't part of the gate. Run it before you merge a change to a feature's code. What it needs before it runs is in the feature README's [Test](../x1-validator-private-rpc/README.md#test) section. Its checks use the feature's own terms, which its [README](../x1-validator-private-rpc/README.md) and [architecture](../x1-validator-private-rpc/docs/architecture.md) explain: read those first.
+The tests above hand the feature a stand-in for the system, so none of them shows that the real `apt`, `systemd`, `nginx`, `ufw` and `cron` behave as the feature expects. The system test does. `npm run test:system` runs x1-validator-private-rpc end to end on a real Ubuntu 24.04 system, with `systemd`, in a throwaway LXD container. It runs on the development machine, or on GitHub's runner when someone starts the System Test workflow, which [The `git` Hooks and CI](#the-git-hooks-and-ci) describes. It never runs on a validator, and it isn't part of the gate. Run it before you merge a change to that feature's code. What it needs before it runs is in the feature README's [Test](../x1-validator-private-rpc/README.md#test) section. Its checks use the feature's own terms, which its [README](../x1-validator-private-rpc/README.md) and [architecture](../x1-validator-private-rpc/docs/architecture.md) explain: read those first.
 
 `scripts/test-in-lxd.js` sets the container up the way a validator is set up:
 
@@ -216,15 +216,17 @@ A development machine and CI install the project's packages, and run its `npm` c
 
 It also stops at a flag it doesn't know, given before a `--`, as [Passing Flags](npm-project-commands.md#passing-flags) shows.
 
-`npm` 12 runs on Node.js 26, and on Node.js 24 from 24.15, as its 12.0.0 release notes say. Node.js 24 and 26 come with `npm` 11, so a development machine installs `npm` 12 over it once, as the README's [Development](../README.md#development) section says, and so does each job of the three workflows, as [The Pre-Commit Hook and CI](#the-pre-commit-hook-and-ci) says.
+`npm` 12 runs on Node.js 26, and on Node.js 24 from 24.15, as its 12.0.0 release notes say. Node.js 24 and 26 come with `npm` 11, so a development machine installs `npm` 12 over it once, as the README's [Development](../README.md#development) section says, and so does each job of the three workflows, as [The `git` Hooks and CI](#the-git-hooks-and-ci) says.
 
 A validator doesn't need `npm` 12. It installs only the runtime dependencies, with the `npm` its Node.js 24 comes with, and with `--ignore-scripts`, as the README's [Get the Code](../README.md#get-the-code) says. The system test's container installs them the same way, as [The System Test](#the-system-test) says.
 
 ---
 
-## The Pre-Commit Hook and CI
+## The `git` Hooks and CI
 
 The pre-commit hook, `.husky/pre-commit`, runs `npm run lint`, and rewrites nothing. [`docs/npm-project-commands.md`](npm-project-commands.md) lists the commands that fix what it reports. `npm ci` sets the hook up on a development machine. It runs the `prepare` target, whose script, `scripts/prepare.js`, runs `husky`, the package that installs `git` hooks.
+
+The `post-merge` hook, `.husky/post-merge`, runs after each `git pull` that brings new commits. When the pull added or changed a feature's `breaking-changes.txt`, which lists each change an install must act on when it updates, newest first, the hook prints the file. On a development machine, `husky` runs it, as it runs the pre-commit hook. A validator has no `husky`, since its install leaves out the development packages, so its install and update steps point `git`'s `core.hooksPath` setting at `.husky/`, and `git` runs the hook itself, as the README's [Get the Code](../README.md#get-the-code) says. So the hook is a shell script that `git` can run as it is, executable and starting with `#!`. The pull that first brings it runs it already, since `git` looks for the hook once the pull is done. `test/post-merge-hook.test.js` runs it after real pulls between two repositories.
 
 GitHub runs three workflows:
 

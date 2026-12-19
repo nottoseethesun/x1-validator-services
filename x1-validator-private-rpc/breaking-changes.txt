@@ -1,0 +1,31 @@
+Breaking changes in x1-validator-private-rpc
+============================================
+
+Each entry is a change that a validator with the tool installed must act
+on when it updates, newest first, under the date of the commit that made
+it. The README's Update section gives the steps that every update takes.
+With them, git pull prints this file whenever an update changes it.
+
+
+2026-12-19: the settings file is now private-rpc.config.json
+------------------------------------------------------------
+
+Your settings file, in app-config/user-configurable/, is now named
+private-rpc.config.json rather than private-rpc.json, since the name of
+every json file that holds settings for the project's own code ends in
+config.json. The shipped defaults and the example, in
+app-config/app-defaults-for-user-configurable/, were renamed the same
+way, to private-rpc.config.json and private-rpc.example.config.json, and
+the new code brings those.
+
+Until you rename your file, each of the tool's commands, and each of its
+two standalone tools, stops at once with an error that names both files.
+That includes the ensure that cron runs: until then, it puts back none
+of the flags it keeps in the validator's start script.
+
+As soon as you have the new code, rename your file:
+
+    cd ~/x1-validator-services/x1-validator-private-rpc/app-config/user-configurable
+    mv private-rpc.json private-rpc.config.json
+
+Then go on with the update's other steps.

@@ -16,11 +16,11 @@
  * a command starts, and that tests replace with stand-ins.
  */
 
-import { readFileSync } from "node:fs";
 import { Command } from "commander";
 import { showDisclaimer } from "../lib/disclaimer.js";
 import { createHost } from "../lib/host.js";
 import { oldestNode, oldestNodeText } from "../lib/node-version.js";
+import { projectVersion } from "../lib/project-package.js";
 import { loadSettings, overrideFilePath } from "../lib/settings.js";
 import { parseCount, runAddApiKey } from "./add-api-key.js";
 import { runApply } from "./apply.js";
@@ -188,17 +188,6 @@ const SHOWS_DISCLAIMER = {
   never: () => false,
   unlessDryRun: (options) => options.dryRun === false,
 };
-
-/**
- * Reads the project's version from the root package.json, which it finds
- * from this file's own location rather than from the working directory.
- * @returns {string} The version, such as "0.0.0-dev".
- */
-export function projectVersion() {
-  const packageUrl = new URL("../../../package.json", import.meta.url);
-  const text = readFileSync(packageUrl, "utf8");
-  return JSON.parse(text).version;
-}
 
 /**
  * @typedef {object} Makers

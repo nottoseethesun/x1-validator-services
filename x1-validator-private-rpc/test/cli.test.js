@@ -28,13 +28,10 @@ import { fileURLToPath } from "node:url";
 import { listedOptions, optionGaps } from "../../test/helpers/help-options.js";
 import { featurePaths } from "../src/cli/feature-paths.js";
 import { createLog } from "../src/cli/log.js";
-import {
-  buildProgram,
-  EXIT_CODES,
-  projectVersion,
-} from "../src/cli/program.js";
+import { buildProgram, EXIT_CODES } from "../src/cli/program.js";
 import { DECLINED } from "../src/lib/disclaimer.js";
 import { NGINX_UNIT } from "../src/lib/nginx-org.js";
+import { projectVersion } from "../src/lib/project-package.js";
 import { loadSettings } from "../src/lib/settings.js";
 import { copyShippedConfig } from "./helpers/config-copies.js";
 import { fakeX1Validator } from "./helpers/fake-x1-validator.js";
@@ -256,7 +253,7 @@ function standInMakers(host, settings, refusal = "") {
   const makers = {
     host: () => host,
     settings: () => settings,
-    overridePath: () => "/operator/private-rpc.json",
+    overridePath: () => "/operator/private-rpc.config.json",
     paths: () => featurePaths(),
     log: () =>
       createLog({

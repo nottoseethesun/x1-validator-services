@@ -4,7 +4,7 @@ Every command defined in `package.json`, what it does, and what to type. Run eac
 
 Companion to [`docs/engineering.md`](engineering.md), which covers how the scripts and the gate work. The gate, `npm run check`, runs the checks that must pass before every commit. This file covers how to drive them.
 
-The programs the features ship, such as x1-validator-private-rpc's commands and its `nginx` upgrade check, aren't `npm` commands. The feature's [`docs/project-commands.md`](../x1-validator-private-rpc/docs/project-commands.md) lists them, with their options.
+The programs the features ship, such as x1-validator-private-rpc's commands and its `nginx` upgrade check, aren't `npm` commands. Each feature's `docs/project-commands.md` lists its own, with their options: [x1-validator-private-rpc's](../x1-validator-private-rpc/docs/project-commands.md) and [x1-validator-harvest-earnings'](../x1-validator-harvest-earnings/docs/project-commands.md).
 
 ---
 
@@ -88,13 +88,13 @@ The checks and tests. `check` runs all of them but the system test.
 
 | Command | Flags | Description | Example |
 | ------- | ----- | ----------- | ------- |
-| `prepare` | — | Runs after `npm install` or `npm ci`, and installs the pre-commit hook, which runs `npm run lint`. It runs `husky`, the package that installs `git` hooks, through `scripts/prepare.js`. Run it by hand only to set the hook up again. On a validator, `npm ci --ignore-scripts` skips it, since the hook is a development tool. | automatic · `npm run prepare` |
+| `prepare` | — | Runs after `npm install` or `npm ci`, and sets up the project's `git` hooks: the pre-commit hook, which runs `npm run lint`, and the `post-merge` hook, which prints a feature's `breaking-changes.txt` when a `git pull` changes it. It runs `husky`, the package that installs `git` hooks, through `scripts/prepare.js`. Run it by hand only to set the hooks up again. On a validator, `npm ci --ignore-scripts` skips it, and the install points `git` at the hooks' folder itself, as the README's [Get the Code](../README.md#get-the-code) says. | automatic · `npm run prepare` |
 
 ---
 
 ## See Also
 
 - [`docs/engineering.md`](engineering.md): how the gate, the tests and the system test work.
-- [x1-validator-private-rpc's README](../x1-validator-private-rpc/README.md): the feature's own commands, which aren't `npm` commands.
+- [x1-validator-private-rpc's README](../x1-validator-private-rpc/README.md) and [x1-validator-harvest-earnings' README](../x1-validator-harvest-earnings/README.md): each feature's own commands, which aren't `npm` commands.
 - [`CLAUDE.md`](../CLAUDE.md): the conventions every change follows.
 - [`docs/security.md`](security.md): the security checks' exceptions, and the dependency overrides.

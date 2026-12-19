@@ -22,7 +22,10 @@
  * The project's feature sub-directories.
  * @type {string[]}
  */
-export const FEATURES = ["x1-validator-private-rpc"];
+export const FEATURES = [
+  "x1-validator-private-rpc",
+  "x1-validator-harvest-earnings",
+];
 
 /**
  * Where the programs a person or a scheduler starts by their path live:

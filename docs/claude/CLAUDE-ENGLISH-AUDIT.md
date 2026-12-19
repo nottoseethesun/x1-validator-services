@@ -374,9 +374,8 @@ text or a message prints as plain text, so it puts no name in backticks.
   heading in lower case, each space made a hyphen, and every character
   but a letter, a digit, a hyphen or an underscore removed, backticks
   included. So the heading After an `x1console` Update is
-  `#after-an-x1console-update`, and the heading The Pre-Commit Hook and
-  CI, in `docs/engineering.md`, keeps its hyphen:
-  `#the-pre-commit-hook-and-ci`.
+  `#after-an-x1console-update`, and the heading Code-Fuzzing, in
+  `docs/engineering.md`, keeps its hyphen: `#code-fuzzing`.
 - Link text says where the link goes, never "here".
 - A table is used when the reader compares rows; prose when the reader
   follows steps.

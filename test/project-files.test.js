@@ -3,12 +3,17 @@
  * @description
  * Tests how the gate finds its files in the project: test files, entry
  * points, modules and installed files, read from the project's own tree,
- * which the tests only read. It also tests the walk from the entry
- * points that finds modules only tests load.
+ * which the tests only read. A feature folder left out of the list of
+ * features would leave its tests out of every run, so that's tested too.
+ * It also tests the walk from the entry points that finds modules only
+ * tests load.
  */
 
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { FEATURES } from "../scripts/lint-targets.js";
 import {
   entryPointFiles,
   installedFiles,
@@ -26,8 +31,20 @@ const FEATURE = "x1-validator-private-rpc";
 test("finds the tests of the tooling and of each feature, sorted", () => {
   const files = listTestFiles(projectRoot());
   assert.ok(files.includes("test/project-files.test.js"));
-  assert.ok(files.includes(`${FEATURE}/test/cli.test.js`));
+  for (const feature of FEATURES) {
+    assert.ok(files.includes(`${feature}/test/cli.test.js`), feature);
+  }
   assert.deepEqual(files, [...files].sort());
+});
+
+test("every folder at the project's root that holds a src folder is a feature the checks list, so npm test and the gate run its tests", () => {
+  const root = projectRoot();
+  const withSource = fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory() && entry.name !== "node_modules")
+    .filter((entry) => fs.existsSync(path.join(root, entry.name, "src")))
+    .map((entry) => entry.name);
+  assert.deepEqual(withSource.sort(), [...FEATURES].sort());
 });
 
 test("puts the shipped-settings tests in a group of their own", () => {
