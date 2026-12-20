@@ -4,7 +4,7 @@ Every command defined in `package.json`, what it does, and what to type. Run eac
 
 Companion to [`docs/engineering.md`](engineering.md), which covers how the scripts and the gate work. The gate, `npm run check`, runs the checks that must pass before every commit. This file covers how to drive them.
 
-The programs the features ship, such as x1-validator-private-rpc's commands and its `nginx` upgrade check, aren't `npm` commands. Each feature's `docs/project-commands.md` lists its own, with their options: [x1-validator-private-rpc's](../x1-validator-private-rpc/docs/project-commands.md) and [x1-validator-harvest-earnings'](../x1-validator-harvest-earnings/docs/project-commands.md).
+The programs the features ship, such as x1-validator-private-rpc's commands and its `nginx` upgrade check, aren't `npm` commands, though one `npm` command runs a feature's command: [`x1vs-harvest`](#run-a-features-command) runs x1-validator-harvest-earnings' `harvest`. Each feature's `docs/project-commands.md` lists its own, with their options: [x1-validator-private-rpc's](../x1-validator-private-rpc/docs/project-commands.md) and [x1-validator-harvest-earnings'](../x1-validator-harvest-earnings/docs/project-commands.md).
 
 ---
 
@@ -12,6 +12,7 @@ The programs the features ship, such as x1-validator-private-rpc's commands and 
 
 - [Passing Flags](#passing-flags)
 - [Getting Help on Any Command](#getting-help-on-any-command)
+- [Run a Feature's Command](#run-a-features-command)
 - [Developer Tools](#developer-tools)
 - [Test](#test)
 - [Commands That Are Usually Not Run Alone](#commands-that-are-usually-not-run-alone)
@@ -33,16 +34,27 @@ The `--` is what tells `npm` that the rest belongs to the script rather than to 
 
 ## Getting Help on Any Command
 
-Every command runs one of the project's scripts, and takes `--help`, or `-h`. It prints the script's flags, an example of each common use, and its exit codes, and exits without doing anything:
+Every command runs one of the project's scripts, or a feature's command, and takes `--help`, or `-h`. It prints the flags, an example of each common use, and the exit codes, and exits without doing anything:
 
 ```sh
 npm run check -- --help
 npm run lint -- --help
 npm test -- --help
 npm run test:system -- --help
+npm run x1vs-harvest -- --help
 ```
 
-The help is made from the flags each script declares, so the two can't drift apart.
+The help is made from the flags each script or command declares, so the two can't drift apart.
+
+---
+
+## Run a Feature's Command
+
+Each `npm` command here runs a feature's command, and takes its flags. Its name is `x1vs-`, for X1 Validator Services, then the command's name.
+
+| Command | Flags | Description | Example |
+| ------- | ----- | ----------- | ------- |
+| `x1vs-harvest` | [`harvest`'s](../x1-validator-harvest-earnings/docs/project-commands.md#the-tools-commands) | Runs x1-validator-harvest-earnings' `harvest`, which withdraws XNT from a validator's vote account to a wallet. On a validator, run it on Node.js 24, as that feature's [Running a Command](../x1-validator-harvest-earnings/docs/project-commands.md#running-a-command) shows. | `npm run x1vs-harvest` · `npm run x1vs-harvest -- --network mainnet` |
 
 ---
 
@@ -95,6 +107,6 @@ The checks and tests. `check` runs all of them but the system test.
 ## See Also
 
 - [`docs/engineering.md`](engineering.md): how the gate, the tests and the system test work.
-- [x1-validator-private-rpc's README](../x1-validator-private-rpc/README.md) and [x1-validator-harvest-earnings' README](../x1-validator-harvest-earnings/README.md): each feature's own commands, which aren't `npm` commands.
+- [x1-validator-private-rpc's README](../x1-validator-private-rpc/README.md) and [x1-validator-harvest-earnings' README](../x1-validator-harvest-earnings/README.md): each feature's own commands.
 - [`CLAUDE.md`](../CLAUDE.md): the conventions every change follows.
 - [`docs/security.md`](security.md): the security checks' exceptions, and the dependency overrides.

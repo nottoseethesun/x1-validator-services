@@ -21,7 +21,8 @@
     "audit:deps:all": "node scripts/audit.js --deps-all",
     "audit:security": "node scripts/audit.js --security",
     "audit:secrets": "node scripts/audit.js --secrets",
-    "audit:zizmor": "node scripts/audit.js --zizmor"
+    "audit:zizmor": "node scripts/audit.js --zizmor",
+    "x1vs-harvest": "node x1-validator-harvest-earnings/src/cli.js harvest"
   },
   "engines": {
     "node": ">=24"

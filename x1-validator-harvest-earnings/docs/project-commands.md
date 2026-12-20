@@ -27,6 +27,13 @@ nvm exec 24 node x1-validator-harvest-earnings/src/cli.js balance
 
 Once you link the tool's launcher into `~/.local/bin`, as the README's [Type the Tool's Name](../README.md#type-the-tools-name) shows, `x1-validator-harvest-earnings balance` does the same.
 
+`harvest` also has an `npm` command, [`x1vs-harvest`](../../docs/npm-project-commands.md#run-a-features-command). From the project's folder, it does the same as `nvm exec 24 node x1-validator-harvest-earnings/src/cli.js harvest`, and takes the same options, after a `--`:
+
+```bash
+nvm exec 24 npm run x1vs-harvest
+nvm exec 24 npm run x1vs-harvest -- --network mainnet
+```
+
 A command given every one of its options asks nothing. A command that leaves even one out asks for each one left out, offering your saved setting as the answer, and offers to save your answers. Every run prints the notice about blind signing first.
 
 ---

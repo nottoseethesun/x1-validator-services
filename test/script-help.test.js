@@ -12,7 +12,8 @@
  * lists are left out: they are never run by their path. It also tests
  * that each script stops on a Node.js older than the one `engines` in
  * package.json names, and that every `npm run` target runs one of the
- * scripts, so each target's help is the project's own.
+ * scripts, or a command of one of the project's programs, whose help it
+ * then prints, so each target's help is the project's own.
  */
 
 import assert from "node:assert/strict";
@@ -20,6 +21,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { entryPointFiles } from "../scripts/_project-files.js";
 import { listFilesUnder, projectRoot } from "../scripts/_tools.js";
 import { optionGaps } from "./helpers/help-options.js";
 
@@ -102,14 +104,29 @@ test("every script stops on a Node.js older than the one engines names", () => {
   }
 });
 
-test("every npm run target runs one of the scripts, whose help the tests below check", () => {
+test("every npm run target runs one of the scripts, whose help the tests below check, or a program's command, whose help it prints", () => {
   const scripts = runnableScripts();
+  const programs = entryPointFiles(projectRoot());
   for (const [target, command] of Object.entries(npmTargets())) {
-    const match = /^node (scripts\/[\w-]+\.js)(?: |$)/.exec(command);
-    assert.ok(
-      match !== undefined && match !== null && scripts.includes(match[1]),
-      `${target}: ${command}`,
-    );
+    const [node, file, ...args] = command.split(" ");
+    assert.equal(node, "node", `${target}: ${command}`);
+    if (programs.includes(file)) {
+      // A command the program doesn't have would print the program's own
+      // help, so its usage line must name the command the target runs.
+      const result = runScript(file, [...args, "--help"]);
+      const usage = result.stdout
+        .split("\n")
+        .find((line) => line.startsWith("Usage: "));
+      assert.equal(result.status, 0, `${target}: ${command}`);
+      assert.ok(usage !== undefined && usage !== null, `${target}: ${command}`);
+      assert.deepEqual(
+        usage.split(" ").slice(2, 2 + args.length),
+        args,
+        `${target}: ${command}`,
+      );
+    } else {
+      assert.ok(scripts.includes(file), `${target}: ${command}`);
+    }
   }
 });
 
