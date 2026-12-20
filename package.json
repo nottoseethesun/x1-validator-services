@@ -21,7 +21,22 @@
     "audit:deps:all": "node scripts/audit.js --deps-all",
     "audit:security": "node scripts/audit.js --security",
     "audit:secrets": "node scripts/audit.js --secrets",
-    "audit:zizmor": "node scripts/audit.js --zizmor"
+    "audit:zizmor": "node scripts/audit.js --zizmor",
+    "x1vs-apply": "node x1-validator-private-rpc/src/cli.js apply",
+    "x1vs-ensure": "node x1-validator-private-rpc/src/cli.js ensure",
+    "x1vs-add-api-key": "node x1-validator-private-rpc/src/cli.js add-api-key",
+    "x1vs-remove-api-key": "node x1-validator-private-rpc/src/cli.js remove-api-key",
+    "x1vs-url": "node x1-validator-private-rpc/src/cli.js url",
+    "x1vs-ensure-there-is-at-least-one-rpc-api-key": "node x1-validator-private-rpc/src/cli.js ensure-there-is-at-least-one-rpc-api-key",
+    "x1vs-turn-off-private-rpc": "node x1-validator-private-rpc/src/cli.js turn-off-private-rpc",
+    "x1vs-turn-on-private-rpc": "node x1-validator-private-rpc/src/cli.js turn-on-private-rpc",
+    "x1vs-undo-apply": "node x1-validator-private-rpc/src/cli.js undo-apply",
+    "x1vs-validate-nginx-upgrade": "node x1-validator-private-rpc/util/validate-nginx-upgrade/index.js",
+    "x1vs-check-my-private-rpc": "node x1-validator-private-rpc/util/check-my-private-rpc/index.js",
+    "x1vs-harvest": "node x1-validator-harvest-earnings/src/cli.js harvest",
+    "x1vs-balance": "node x1-validator-harvest-earnings/src/cli.js balance",
+    "x1vs-detect-solana-cli": "node util/detect-solana-cli/index.js",
+    "x1vs-install-solana-cli": "node util/install-solana-cli/index.js"
   },
   "engines": {
     "node": ">=24"

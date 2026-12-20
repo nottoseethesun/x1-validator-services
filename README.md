@@ -43,7 +43,7 @@ Each feature's own steps are in its README:
 
 ### Shared Tools
 
-The project's `util/` folder holds tools that any feature can use, and that you can run yourself. Each is a script of its own: start it with `nvm exec 24 node` and the script's path, from the project's folder. Each answers `--help`, with the `--` after the `24` that [Get the Code](#get-the-code) explains, such as `nvm exec 24 -- node util/install-solana-cli/index.js --help`.
+The project's `util/` folder holds tools that any feature can use, and that you can run yourself. Each is a script of its own: start it with `nvm exec 24 node` and the script's path, from the project's folder. Each answers `--help`, with the `--` after the `24` that [Get the Code](#get-the-code) explains, such as `nvm exec 24 -- node util/install-solana-cli/index.js --help`. Each also has an `npm` command, named `x1vs-` and the tool's name, such as `nvm exec 24 npm run x1vs-detect-solana-cli`, which [the project's `npm` commands](docs/npm-project-commands.md#run-a-features-command-or-a-standalone-tool) list.
 
 Two of them find the `solana` CLI and install it. The `solana` CLI is the command-line program that signs transactions and sends them to the X1 network, and x1-validator-harvest-earnings needs it. Anza, the company that maintains the CLI, publishes it with an installer, which `x1console` runs on a validator, and which puts the CLI in `~/.local/share/solana/install/active_release/bin`. The CLI's versions are semantic versions, such as `2.2.20`: three numbers, the major, the minor and the patch, compared in that order.
 
