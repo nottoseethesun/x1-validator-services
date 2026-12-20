@@ -3,15 +3,18 @@
  * @file scripts/test-in-lxd.js
  * @description
  * Backs `npm run test:system`: the end-to-end test of
- * x1-validator-private-rpc on a real Ubuntu 24.04 system with systemd, in
- * a throwaway LXD container on the development machine, or on GitHub's
+ * x1-validator-private-rpc, and of the shared tools that find and install
+ * the solana CLI, on a real Ubuntu 24.04 system with systemd, in a
+ * throwaway LXD container on the development machine, or on GitHub's
  * runner through .github/workflows/system-test.yml. It never runs on a
  * validator. Its first phase, the nginx upgrade check, is described
  * here. Its second, apply and the commands after it, is described in
- * scripts/_lxd-apply-phase.js. It launches the container, copies in
- * the feature and the newest release of the Node.js major that `engines`
- * in package.json names, the one validators run the tool on, and
- * installs the runtime dependencies. It runs the check as the container's
+ * scripts/_lxd-apply-phase.js, and its third, the solana CLI's detection
+ * and install, in scripts/_lxd-solana-cli-phase.js. It launches the
+ * container, copies in the feature, the shared tools and the newest
+ * release of the Node.js major that `engines` in package.json names, the
+ * one validators run the tool on, and installs the runtime dependencies.
+ * It runs the check as the container's
  * ordinary user, who has sudo, as a validator's account does, in a real
  * terminal, where it affirms the disclaimer's dialog. Then it confirms
  * the check left nothing behind. The test watches paths that come from
@@ -21,14 +24,15 @@
  * path there after the check but not before it counts as left behind, as
  * does the nginx package or its account, if either is there. Only when
  * the check passed and left nothing behind does the second phase run.
- * Last, the test deletes the container, whether the phases passed or
- * not, unless --keep keeps it.
+ * The third runs either way, since neither of the others runs the solana
+ * CLI. Last, the test deletes the container, whether the phases passed
+ * or not, unless --keep keeps it.
  *
  * It needs LXD, and network access to nodejs.org, and from the container
- * to Ubuntu's archive, nginx.org, npm's registry and GitHub, for Pebble.
- * It isn't
- * part of `npm run check`. Run it with `--help` for its usage, examples
- * and exit codes.
+ * to Ubuntu's archive, nginx.org, npm's registry, GitHub, for Pebble, and
+ * Anza's release site, for the solana CLI. It isn't part of
+ * `npm run check`. Run it with `--help` for its usage, examples and exit
+ * codes.
  */
 
 import fs from "node:fs";
@@ -49,6 +53,8 @@ import {
   existingPaths,
 } from "./_lxd.js";
 import { runApplyPhase } from "./_lxd-apply-phase.js";
+import { runSolanaCliPhase } from "./_lxd-solana-cli-phase.js";
+import { SHARED_TOOLS } from "./lint-targets.js";
 import {
   projectRoot,
   requireMinNode,
@@ -131,9 +137,10 @@ function installNode(name, version) {
 }
 
 /**
- * Copies the feature and the package files into the container, as the
- * container's ordinary user, leaving out every file in the operator's
- * settings folder, so the check runs on the shipped settings.
+ * Copies the feature, the shared tools and the package files into the
+ * container, as the container's ordinary user, leaving out every file in
+ * the operator's settings folder, so the check runs on the shipped
+ * settings.
  * @param {string} name  The container.
  * @param {string} workFolder  A local temporary folder.
  */
@@ -152,6 +159,7 @@ function copyProject(name, workFolder) {
     "package.json",
     "package-lock.json",
     "x1-validator-private-rpc",
+    SHARED_TOOLS,
   ]);
   mustPass(packed, "Packing the project");
   const copied = runInherited("lxc", [
@@ -193,10 +201,10 @@ function guestSettings(name) {
 /**
  * Sets up the container, runs the check and inspects the container,
  * then, when the check passed and left nothing behind, runs the apply
- * phase there.
+ * phase there, and last the solana CLI's phase.
  * @param {string} name  The container.
  * @param {string} workFolder  A local temporary folder.
- * @returns {Promise<boolean>} Whether both phases passed.
+ * @returns {Promise<boolean>} Whether every phase passed.
  */
 async function runTest(name, workFolder) {
   const launched = runInherited("lxc", ["launch", IMAGE, name]);
@@ -225,11 +233,14 @@ async function runTest(name, workFolder) {
   for (const item of left) {
     console.error(`Left behind: ${item}`);
   }
-  if (check.code !== 0 || left.length > 0) {
-    return false;
+  let privateRpc = check.code === 0 && left.length === 0;
+  if (privateRpc === true) {
+    console.log("\n── apply and the commands after it ──");
+    privateRpc = await runApplyPhase(name, () => guestSettings(name));
   }
-  console.log("\n── apply and the commands after it ──");
-  return runApplyPhase(name, () => guestSettings(name));
+  console.log("\n── The solana CLI's detection and install ──");
+  const solanaCli = runSolanaCliPhase(name);
+  return privateRpc && solanaCli;
 }
 
 /**
@@ -248,7 +259,9 @@ async function main() {
       "back, with Pebble, Let's Encrypt's test server, in place of Let's " +
       "Encrypt. undo-apply leaves nginx installed, so the test purges it " +
       "and runs undo-apply again, which must leave the container as apply " +
-      "found it. Then it deletes the container.",
+      "found it. Last, it runs the project's shared tools that find the " +
+      "solana CLI and install it, with a real install of Anza's stable " +
+      "release, an 80 MB download. Then it deletes the container.",
     {
       examples: [
         "npm run test:system",
@@ -265,7 +278,7 @@ async function main() {
         "    with lxc delete --force <name>.",
       ],
       exitCodes: [
-        "0  both phases passed",
+        "0  every phase passed",
         "1  a phase failed, or the container couldn't be set up",
       ],
     },

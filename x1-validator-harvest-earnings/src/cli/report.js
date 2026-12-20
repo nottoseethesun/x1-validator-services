@@ -8,6 +8,7 @@
  */
 
 import { fileURLToPath } from "node:url";
+import { pathFromHome } from "../../../x1-validator-private-rpc/src/cli/feature-paths.js";
 import { formatXnt } from "../lib/xnt.js";
 
 /** The tool's name, which its launcher in bin/ has too. */
@@ -32,9 +33,7 @@ function launcherPath(homeDir) {
   const launcher = fileURLToPath(
     new URL(`../../bin/${PROGRAM_NAME}`, import.meta.url),
   );
-  return launcher.startsWith(`${homeDir}/`)
-    ? `~${launcher.slice(homeDir.length)}`
-    : launcher;
+  return pathFromHome(launcher, homeDir);
 }
 
 /**

@@ -89,9 +89,9 @@ The gate writes its reports to `tmp/check/`, which `git` ignores: `lcov.info`, t
 
 `scripts/lint-targets.js` holds the file lists the checks share: ESLint's, Prettier's for JavaScript, the security lint's, the secret scan's, Markdown lint's, the dead-code checks', the test runner's and the coverage report's. Prettier's json and yaml globs sit in `scripts/_gate-stages.js`. In `knip.config.js`, `knip` adds its project glob, the scripts, the lint rules and every JavaScript file in a test folder's `helpers/`.
 
-Every list that covers a feature's files is built from `FEATURES`, the names of the feature folders, so a new feature joins every check by being named there. It also needs a list of code-fuzzing changes, its `test/code-fuzzing.json`, with at least one entry, or the gate fails: `test/code-fuzzing.test.js` checks each feature's list. Within a feature, the lists rely on three kinds of file, which `scripts/_project-files.js` finds:
+Every list that covers a feature's files is built from `FEATURES`, the names of the feature folders, so a new feature joins every check by being named there. It also needs a list of code-fuzzing changes, its `test/code-fuzzing.json`, with at least one entry, or the gate fails: `test/code-fuzzing.test.js` checks each feature's list. The root's `util/`, which holds the [Shared Tools](../README.md#shared-tools), joins the same checks as a feature's code, through `SHARED_TOOLS`. Its tests are in the root's `test/`, with its list of code-fuzzing changes, which `CODE_FUZZING_PLACES` names beside each feature's. The lists rely on three kinds of file, which `scripts/_project-files.js` finds:
 
-- **Entry points**: the programs a person or a scheduler starts by their path. They sit directly in a feature's `src/` or `util/`, or in a `util/` tool's folder, as `index.js`.
+- **Entry points**: the programs a person or a scheduler starts by their path. They sit directly in a feature's `src/` or `util/`, or in a `util/` tool's folder, a feature's or the root's, as `index.js`.
 - **Modules**: the files entry points load, in folders under `src/`, and a tool's other files.
 - **Installed files**: files a feature copies into another program, such as the check of each request's api key, a JavaScript file that `nginx` runs through its njs module. No entry point loads them.
 
@@ -99,10 +99,10 @@ Every list that covers a feature's files is built from `FEATURES`, the names of 
 
 ## Coverage
 
-`scripts/_coverage.js` judges the lcov report the tests write. It applies three rules to the code that runs on the validator, each feature's `src/` and `util/`:
+`scripts/_coverage.js` judges the lcov report the tests write. It applies three rules to the code the features and the shared tools run, each feature's `src/` and `util/`, and the root's `util/`:
 
 1. The lines of all measured files together must be at least 80% covered.
-2. Each file in `HIGH_RISK_FILES`, in `scripts/check.js`, must reach 95% of its lines and of its branches on its own. These are the files whose failure would hurt the validator or leak an api key.
+2. Each file in `HIGH_RISK_FILES`, in `scripts/check.js`, must reach 95% of its lines and of its branches on its own. These are the files whose failure would hurt the validator, leak an api key, move the wrong amount of XNT, or install the wrong `solana` CLI.
 3. Every module and installed file must appear in the report at all. Node.js reports only the files a test loaded, so a file no test loads would otherwise escape the measure.
 
 ---
@@ -139,12 +139,12 @@ Every test follows the same rules:
 
 Tests can all pass and still miss the bugs they're meant to catch. The gate's last stage, code-fuzzing, checks that they don't. Where the usual fuzzing feeds a program random input, code-fuzzing changes the code itself, from a fixed list: small changes to a feature's code, of the kind a slip in an edit would make, each paired with the test file that must fail when the change is made. When a test file still passes with its change made, that test has a hole, and the gate fails.
 
-Each feature lists its changes in its `test/code-fuzzing.json`. Each entry has:
+Each feature lists its changes in its `test/code-fuzzing.json`, and the root's `test/code-fuzzing.json` lists the shared tools'. Each entry has:
 
 - `name`: what the change does, in a few words
-- `file`: the file it changes, from the feature's folder
+- `file`: the file it changes, from the feature's folder, or the root's for a shared tool
 - `edits`: the text to change, `from`, and what to change it `to`. Each `from` must be in the file exactly once, so the entry can't change the wrong place.
-- `test`: the test file that must fail, from the feature's folder
+- `test`: the test file that must fail, from the same folder
 
 `scripts/check-code-fuzzing.js` makes each change in a process of its own, and never changes a file on disk. `npm run test:fuzzing` runs it alone, without the rest of the gate, such as after adding a change to a feature's list. For each change, `scripts/try-code-fuzzing.js` runs the entry's test file, with a load hook: Node.js hands the hook each file's text after reading it, and runs the text the hook returns, so the hook makes the edits in memory. A run stops at the first failing test, since one is enough. The runs go side by side, as many at once as the machine has processors.
 
@@ -165,18 +165,18 @@ When a new test is written to catch a bug, add the change that bug would make as
 
 ## The System Test
 
-The tests above hand the feature a stand-in for the system, so none of them shows that the real `apt`, `systemd`, `nginx`, `ufw` and `cron` behave as the feature expects. The system test does. `npm run test:system` runs x1-validator-private-rpc end to end on a real Ubuntu 24.04 system, with `systemd`, in a throwaway LXD container. It runs on the development machine, or on GitHub's runner when someone starts the System Test workflow, which [The `git` Hooks and CI](#the-git-hooks-and-ci) describes. It never runs on a validator, and it isn't part of the gate. Run it before you merge a change to that feature's code. What it needs before it runs is in the feature README's [Test](../x1-validator-private-rpc/README.md#test) section. Its checks use the feature's own terms, which its [README](../x1-validator-private-rpc/README.md) and [architecture](../x1-validator-private-rpc/docs/architecture.md) explain: read those first.
+The tests above hand the feature a stand-in for the system, so none of them shows that the real `apt`, `systemd`, `nginx`, `ufw` and `cron` behave as the feature expects. The system test does. `npm run test:system` runs x1-validator-private-rpc end to end on a real Ubuntu 24.04 system, with `systemd`, in a throwaway LXD container. Then it runs a real install of the `solana` CLI there, with the project's [Shared Tools](../README.md#shared-tools). It runs on the development machine, or on GitHub's runner when someone starts the System Test workflow, which [The `git` Hooks and CI](#the-git-hooks-and-ci) describes. It never runs on a validator, and it isn't part of the gate. Run it before you merge a change to that feature's code. What it needs before it runs is in the feature README's [Test](../x1-validator-private-rpc/README.md#test) section. Its checks use the feature's own terms, which its [README](../x1-validator-private-rpc/README.md) and [architecture](../x1-validator-private-rpc/docs/architecture.md) explain: read those first.
 
 `scripts/test-in-lxd.js` sets the container up the way a validator is set up:
 
 1. It launches the container, and waits for it to finish booting.
 2. It copies in the newest release of the Node.js major `engines` names, 24, the one validators run the features on. It finds that release in nodejs.org's list of releases. It copies it from `nvm`'s download cache when it's there, and otherwise has the container download it from nodejs.org.
-3. It copies in `package.json`, the lockfile and the feature's folder, without the operator's own settings, and installs the runtime dependencies, as a validator's install does, with the `npm` that release of Node.js comes with.
+3. It copies in `package.json`, the lockfile, the feature's folder, without the operator's own settings, and the root's `util/`, and installs the runtime dependencies, as a validator's install does, with the `npm` that release of Node.js comes with.
 4. It runs the tool's commands as the container's ordinary user, who has `sudo`, as a validator's account does.
 
 A command that asks anything runs in a real terminal, which the `script` program makes, and its prompts are answered as they appear. One is the disclaimer: every run that can change the system shows it first, in a dialog `whiptail` draws, and goes on only once Affirm is chosen. The exception is `ensure`, the tool's command that checks every part of the setup. It also puts back `--private-rpc`, the flag that keeps the rpc private, into `x1console`'s start script after an `x1console` update takes it out. A `cron` job runs `ensure` every minute on a validator, and the tool's `git` hook, in `x1console`'s folder, runs it when an update's `git pull` brings new commits. Neither has anybody at the terminal to answer, so no run of `ensure` shows the disclaimer, a run by hand included. Decline has the focus at first, and Affirm sits to its left. So once `whiptail` draws the Decline button, the test presses the left arrow and Enter.
 
-Then it runs two phases:
+Then it runs three phases. The second runs only when the first passed. The third runs either way, since neither of the others runs the `solana` CLI.
 
 - **The `nginx` upgrade check.** It runs `util/validate-nginx-upgrade/index.js`, the feature's standalone tool that proves, with a throwaway api key, that an `apt` upgrade of `nginx` keeps the feature's url working. It must pass, and must leave the container as it found it.
 - **`apply`, which sets the feature up, and the commands after it**, in `scripts/_lxd-apply-phase.js`. Pebble, Let's Encrypt's test server, stands in for Let's Encrypt, and a stand-in rpc plays the validator's. `x1console` is a `git` checkout that holds the start script the tool edits. In the test, a checkout stands in for it, at the path the settings give, cloned from a local repository that stands in for `x1console`'s on GitHub. The `crontab` of the container's user holds one job of Autopilot, the `cron` jobs `x1console` can install to look after the validator. After `apply`, the test runs every other command. `url` prints the url's https and wss forms. `add-api-key` and `remove-api-key` make and remove api keys, and the key count check, `ensure-there-is-at-least-one-rpc-api-key`, alerts when no key is left. A second `cron` job of the tool's, beside `ensure`'s, runs the key count check. `turn-off-private-rpc` and `turn-on-private-rpc` switch the rpc between public and private, and `undo-apply` takes back what `apply` did. The phase checks:
@@ -192,8 +192,13 @@ Then it runs two phases:
   - that `undo-apply`, answered yes, leaves `nginx` installed, stopped and masked, and says how to purge it
   - that once the test purges `nginx`, `undo-apply` run again leaves the container as `apply` found it, with Autopilot's job still in the `crontab` and the start script still executable
   - last, that a firewall rule for port 443 with a comment, added while `ufw` is off, survives an `apply` stopped after its firewall stage, then `undo-apply`, a purge of `nginx` and `undo-apply` again
+- **The `solana` CLI's detection and install**, in `scripts/_lxd-solana-cli-phase.js`, as the container's ordinary user. The installs are real: Anza's installer, downloaded from Anza's site, downloads the release, about 80 MB each time. The user's PATH lacks the installer's folder, as a shell started before the install does. The phase checks:
+  - that `detect-solana-cli` answers `false` before the install, and `true` after it
+  - that `install-solana-cli` finishes the install of Anza's stable release
+  - that detection counts the version installed as new enough, and the next major as too new
+  - that `install-solana-cli --solana-version ^2.2.0` picks a release from Anza's list on GitHub, and leaves a CLI whose version matches `^2.2.0` in the installer's folder
 
-Both phases decide what counts as left behind the same way, through `scripts/_lxd.js`. A leftover is anything watched that exists after a phase and didn't before it. What's watched comes from the app: every absolute path in the settings the tool loads in the container, nginx.org's repository files, `nginx`'s log folder, the folders above them all, and the `nginx` package and its user. The second phase adds the tool's own paths in the user's home and in the feature's folder. It also checks that the firewall rule, the tool's two `cron` lines and `nginx`'s mask are gone, and that `x1console`'s checkout is as committed. It reads the firewall rule from the rules the `ufw` command added, which `ufw` lists even while it's off, as it is in the container.
+The first two phases decide what counts as left behind the same way, through `scripts/_lxd.js`. A leftover is anything watched that exists after a phase and didn't before it. What's watched comes from the app: every absolute path in the settings the tool loads in the container, nginx.org's repository files, `nginx`'s log folder, the folders above them all, and the `nginx` package and its user. The second phase adds the tool's own paths in the user's home and in the feature's folder. It also checks that the firewall rule, the tool's two `cron` lines and `nginx`'s mask are gone, and that `x1console`'s checkout is as committed. It reads the firewall rule from the rules the `ufw` command added, which `ufw` lists even while it's off, as it is in the container.
 
 The test deletes the container at the end. With `--keep`, it stays, for a look inside.
 

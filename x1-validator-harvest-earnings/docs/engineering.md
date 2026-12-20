@@ -24,7 +24,7 @@ The tool's modules, the files it reads and writes, and its tests. Read [`archite
 | `src/cli/save-settings.js` | The offer to save a run's settings, and the file it writes. |
 | `src/cli/amount.js` | The amount's form, its check against what the vote account can give, and its question. |
 | `src/cli/balance.js` | The `balance` command. |
-| `src/cli/harvest.js` | The `harvest` command: stage one's checks, the amount, and stage two's run of the `solana` CLI. |
+| `src/cli/harvest.js` | The `harvest` command: stage one's checks, with the search for the `solana` CLI and the offer to install it, the amount, and stage two's run of the CLI. |
 | `src/cli/report.js` | The rows a command prints, with their values lined up, and the command for later that each run ends with. |
 | `src/lib/settings.js` | The settings' files, and the check of a value against its setting's rule. |
 | `src/lib/rpc.js` | Each network's public rpc, and the reads from the rpc: a vote account, a balance, and a rent-exempt minimum. |
@@ -40,13 +40,15 @@ The tool's modules, the files it reads and writes, and its tests. Read [`archite
 
 The project's first feature already had what this tool needs for its host, its questions and its settings, so the tool imports those modules rather than holding copies:
 
-- `src/lib/host.js`, through which every effect goes: running the `solana` CLI, POSTing to the rpc, and writing the settings file
+- `src/lib/host.js`, through which every effect goes: running the `solana` CLI, POSTing to the rpc, writing the settings file, and the download and the run of Anza's installer
 - `src/cli/prompts.js` and `src/lib/ask-line.js`, which ask on the terminal, and stop the run at Ctrl-C
 - `src/lib/settings.js`'s loader, which merges the operator's file over the shipped defaults, checks the result against the schema, and refuses another json file beside the operator's
 - `src/lib/node-version.js` and `src/lib/project-package.js`, the Node.js check and the project's version
-- `src/lib/command-result.js` and `src/cli/feature-paths.js`'s `homePath`, which spells out a path that starts with `~/`
+- `src/lib/command-result.js` and `src/cli/feature-paths.js`'s `homePath`, which spells out a path that starts with `~/`, and `pathFromHome`, which writes one that way
 
 Its tests use that feature's fake host and scripted prompts, from its `test/helpers/`.
+
+It also imports the modules of the project's shared tools, which the project's [Shared Tools](../../README.md#shared-tools) introduces: `util/detect-solana-cli/detect.js`, which finds the `solana` CLI, and `util/install-solana-cli/install.js`, which installs it.
 
 ---
 
@@ -58,17 +60,17 @@ Its tests use that feature's fake host and scripted prompts, from its `test/help
 | `app-config/app-defaults-for-user-configurable/harvest-earnings.schema.json` | each run, and each option's check | never |
 | `app-config/user-configurable/harvest-earnings.config.json` | each run, when it's there | on a yes to the save question, with mode 0600 |
 
-The tool writes nothing else. The `solana` CLI reads a keypair file when one signs.
+The tool writes nothing else, but Anza's installer, when it installs the `solana` CLI: in a temporary folder, which it removes once the installer is done. The installer puts the CLI in its own folder. The `solana` CLI reads a keypair file when one signs.
 
 ---
 
 ## Tests
 
-The tests give the tool a stand-in rpc and a fake host whose `solana` CLI moves the stand-in's lamports, in `test/helpers/fake-chain.js`. So no test reads the network, runs the `solana` CLI, or signs anything. `test/helpers/config-copies.js` copies the shipped settings' files into a temporary folder, so no test reads the operator's own file.
+The tests give the tool a stand-in rpc and a fake host whose `solana` CLI moves the stand-in's lamports, in `test/helpers/fake-chain.js`. Its CLI can be missing, until a stand-in for Anza's installer puts it in the installer's folder. So no test reads the network, installs or runs the `solana` CLI, or signs anything. `test/helpers/config-copies.js` copies the shipped settings' files into a temporary folder, so no test reads the operator's own file.
 
 | Test file | What it covers |
 | --------- | -------------- |
-| `test/harvest.test.js` | Both commands on the stand-in chain: a run given every option, the rpc each network sends the reads and the withdrawal to, a run that asks, each stop, the CLI's failure, and the command for later that each run ends with. |
+| `test/harvest.test.js` | Both commands on the stand-in chain: a run given every option, the rpc each network sends the reads and the withdrawal to, a run that asks, each stop, the CLI's failure, a computer without the CLI, with the offer to install it, and the command for later that each run ends with. |
 | `test/choose-settings.test.js` | The questions, and the offer to save. |
 | `test/amount.test.js` | The amount's form, its check, and its question. |
 | `test/rpc.test.js` | The reads, each way one fails, and what a vote account can give. |

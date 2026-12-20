@@ -27,7 +27,7 @@ import {
 } from "../scripts/_code-fuzzing.js";
 import { makeTestTempFolder } from "../scripts/_test-temp-folders.js";
 import { projectRoot } from "../scripts/_tools.js";
-import { FEATURES } from "../scripts/lint-targets.js";
+import { CODE_FUZZING_PLACES } from "../scripts/lint-targets.js";
 
 /** The made-up feature's code: one function tested, one not. */
 const SUM_SOURCE = [
@@ -99,9 +99,9 @@ const CAUGHT = {
   test: "test/sum.test.js",
 };
 
-test("each feature's list is well formed, and each entry's text is in its file exactly once", () => {
+test("each feature's list, and the root's for its shared tools, is well formed, and each entry's text is in its file exactly once", () => {
   const root = projectRoot();
-  for (const feature of FEATURES) {
+  for (const feature of CODE_FUZZING_PLACES) {
     const { changes, problems } = readChanges(root, feature);
     const testFiles = featureTestFiles(root, feature);
     assert.deepEqual(

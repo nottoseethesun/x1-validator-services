@@ -37,8 +37,8 @@
     "file": "src/cli/report.js",
     "edits": [
       {
-        "from": "  return launcher.startsWith(`${homeDir}/`)",
-        "to": "  return false"
+        "from": "  return pathFromHome(launcher, homeDir);",
+        "to": "  return launcher;"
       }
     ],
     "test": "test/harvest.test.js"
@@ -284,5 +284,49 @@
       }
     ],
     "test": "test/cli.test.js"
+  },
+  {
+    "name": "a run given every option asks to install a missing solana CLI",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  if (asks !== true) {",
+        "to": "  if (asks === undefined) {"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "a no to the install installs the solana CLI anyway",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  if ((await run.prompts.ask(\"Install the solana CLI now?\")) !== true) {",
+        "to": "  if ((await run.prompts.ask(\"Install the solana CLI now?\")) === undefined) {"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "the withdrawal runs solana from the PATH, never the CLI that was found",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "    cli.command,\n    withdrawArguments(host, chosen, lamports),",
+        "to": "    \"solana\",\n    withdrawArguments(host, chosen, lamports),"
+      }
+    ],
+    "test": "test/harvest.test.js"
+  },
+  {
+    "name": "the solana CLI is offered for install before the addresses are checked",
+    "file": "src/cli/harvest.js",
+    "edits": [
+      {
+        "from": "  checkAddressesAndSigners(host, chosen);\n  const cli = await solanaCli(run, asks);",
+        "to": "  const cli = await solanaCli(run, asks);\n  checkAddressesAndSigners(host, chosen);"
+      }
+    ],
+    "test": "test/harvest.test.js"
   }
 ]

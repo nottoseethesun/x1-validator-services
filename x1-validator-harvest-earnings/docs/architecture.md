@@ -7,6 +7,7 @@ Why the tool works as it does. The tool's [README](../README.md) says how to run
 ## Table of Contents
 
 - [The Parts](#the-parts)
+- [Where the Tool Runs](#where-the-tool-runs)
 - [Why the Account Keeps a Reserve](#why-the-account-keeps-a-reserve)
 - [How the Harvestable Amount Is Worked Out](#how-the-harvestable-amount-is-worked-out)
 - [Why All Is an Exact Amount](#why-all-is-an-exact-amount)
@@ -24,10 +25,22 @@ A harvest involves four parts besides the tool:
 
 - the vote account, which holds the earnings, and whose withdraw authority alone can move them out
 - an rpc, the json-rpc server through which the tool reads the vote account, and the `solana` CLI sends the withdrawal: the public rpc of the network the validator runs on, mainnet or testnet, or another rpc that serves it. The tool gives the `solana` CLI the url it read through, so the withdrawal goes to the network whose figures stage one printed, whatever network the CLI's own settings name
-- the `solana` CLI, which `x1console` installs on the validator, and which builds the withdrawal, has it signed, sends it, and waits until the network confirms it
+- the `solana` CLI, which builds the withdrawal, has it signed, sends it, and waits until the network confirms it. `x1console` installs it on a validator, and on another computer the tool offers to install it
 - the signer: a Ledger that holds the withdraw authority's key, or a keypair file
 
 The tool reads the vote account itself, through the rpc, and leaves the signing and sending to the `solana` CLI. So no key passes through the tool, and the withdrawal is the one the `solana` CLI makes for anyone who runs it by hand.
+
+---
+
+## Where the Tool Runs
+
+The tool reaches the network through the rpc, and signs through the `solana` CLI, so it needs nothing else from the validator. It runs on the validator, or on another computer, such as your own, with the Ledger plugged into it, or the keypair file on it.
+
+The CLI is a large download, so the tool never installs it unasked. On a validator, `x1console` installed it with the installer of Anza, the company that maintains the CLI, which puts it in `~/.local/share/solana/install/active_release/bin`. Stage one looks for the CLI with the code of the project's [`detect-solana-cli`](../../README.md#shared-tools): on the PATH, then in that folder. A shell started before the install doesn't have the folder on its PATH yet, so the tool runs the CLI from there by its full path. The tool asks for no minimum version, so any version it finds will do. When the CLI is in neither place, a run that asks questions asks whether to install it. A run given every option asks nothing, so it doesn't start a large download either: it stops, and its message gives the command that installs the CLI.
+
+The search comes after the checks of the addresses and the signers' files, so a mistyped option stops the run before a large download. It comes after the settings too, so a run that stops there still ends with the command for later.
+
+The install runs Anza's installer too, through the project's `install-solana-cli`, which also runs on its own. So another computer gets the CLI that `x1console` installs: Anza's stable release.
 
 ---
 

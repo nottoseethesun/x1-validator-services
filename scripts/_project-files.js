@@ -17,6 +17,7 @@ import {
   ENTRY_POINT_PLACES,
   FEATURES,
   INSTALLED_FOLDERS,
+  SHARED_TOOLS,
 } from "./lint-targets.js";
 
 /**
@@ -67,16 +68,20 @@ function isInstalled(file) {
 }
 
 /**
- * Lists every module, sorted: what entry points load.
+ * Lists every module, sorted: what entry points load, in the features
+ * and in the root's shared tools.
  * @param {string} root  The project's root.
  * @returns {string[]} The files' paths, relative to the root.
  */
 export function moduleFiles(root) {
   const entries = new Set(entryPointFiles(root));
-  return FEATURES.flatMap((feature) => [
-    ...listFilesUnder(root, `${feature}/src`),
-    ...listFilesUnder(root, `${feature}/util`),
-  ])
+  return [
+    ...FEATURES.flatMap((feature) => [
+      ...listFilesUnder(root, `${feature}/src`),
+      ...listFilesUnder(root, `${feature}/util`),
+    ]),
+    ...listFilesUnder(root, SHARED_TOOLS),
+  ]
     .filter(
       (file) =>
         file.endsWith(".js") && !entries.has(file) && !isInstalled(file),

@@ -18,7 +18,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { makeTestTempFolder } from "../../scripts/_test-temp-folders.js";
-import { createHost } from "../src/lib/host.js";
+import { createHost, MAX_REDIRECTS } from "../src/lib/host.js";
 
 /** The host's module, as a url another Node.js process can import. */
 const HOST_MODULE = new URL("../src/lib/host.js", import.meta.url).href;
@@ -276,11 +276,86 @@ test("reports a refused connection", async () => {
   });
 });
 
+test("downloads a file as it arrives, byte for byte, with its mode, after a redirect; an answer that isn't the file gives its status and writes nothing", async () => {
+  const bytes = Buffer.from([0, 255, 10, 13, 128, 1]);
+  const { server, url } = await startServer((request, response) => {
+    if (request.url.endsWith("/moved")) {
+      response.writeHead(302, { location: "/file" }).end();
+    } else if (request.url.endsWith("/file")) {
+      response.end(bytes);
+    } else {
+      response.writeHead(404).end("Not Found");
+    }
+  });
+  const folder = makeTestTempFolder("host-download");
+  const program = path.join(folder, "program");
+  const missing = path.join(folder, "missing");
+  const host = testHost();
+  try {
+    assert.equal(
+      await host.downloadFile(`${url}/moved`, program, 0o700, 2000),
+      200,
+    );
+    assert.deepEqual(fs.readFileSync(program), bytes);
+    assert.equal(fs.statSync(program).mode & 0o777, 0o700);
+    assert.equal(
+      await host.downloadFile(`${url}/gone`, missing, 0o700, 2000),
+      404,
+    );
+    assert.equal(fs.existsSync(missing), false);
+  } finally {
+    server.close();
+  }
+});
+
+test("a download refuses a redirect to another protocol, and a redirect past its limit, and gives up on a server that doesn't answer in time, naming only its origin", async () => {
+  let loops = 0;
+  const { server, url } = await startServer((request, response) => {
+    const location = request.url.endsWith("/to-https")
+      ? "https://127.0.0.1:1/file"
+      : request.url;
+    if (request.url.endsWith("/slow")) {
+      return;
+    }
+    if (request.url.endsWith("/loop")) {
+      loops += 1;
+    }
+    response.writeHead(301, { location }).end();
+  });
+  const { origin } = new URL(url);
+  const folder = makeTestTempFolder("host-download-refused");
+  const file = path.join(folder, "file");
+  const host = testHost();
+  try {
+    await assert.rejects(
+      host.downloadFile(`${url}/to-https`, file, 0o700, 2000),
+      {
+        message: `${origin} sent the download on to https:.`,
+      },
+    );
+    await assert.rejects(host.downloadFile(`${url}/loop`, file, 0o700, 2000), {
+      message: `${origin} sent the download on too many times.`,
+    });
+    assert.equal(loops, MAX_REDIRECTS + 1);
+    await assert.rejects(host.downloadFile(`${url}/slow`, file, 0o700, 100), {
+      message: `No answer from ${origin} in 100 ms.`,
+    });
+    assert.equal(fs.existsSync(file), false);
+  } finally {
+    server.closeAllConnections();
+    server.close();
+  }
+});
+
 test("tells who and where it runs, and keeps time", async () => {
   const host = testHost();
   assert.equal(host.nodePath(), process.execPath);
   assert.equal(host.isRoot(), process.getuid() === 0);
   assert.equal(typeof host.userName(), "string");
+  assert.deepEqual(host.machine(), {
+    platform: process.platform,
+    arch: process.arch,
+  });
   const start = host.now();
   await host.sleep(5);
   assert.ok(host.now() >= start);
