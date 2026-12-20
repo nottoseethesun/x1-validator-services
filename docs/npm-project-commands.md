@@ -4,7 +4,7 @@ Every command defined in `package.json`, what it does, and what to type. Run eac
 
 Companion to [`docs/engineering.md`](engineering.md), which covers how the scripts and the gate work. The gate, `npm run check`, runs the checks that must pass before every commit. This file covers how to drive them.
 
-The programs the features ship, such as x1-validator-private-rpc's commands and its `nginx` upgrade check, aren't `npm` commands, though one `npm` command runs a feature's command: [`x1vs-harvest`](#run-a-features-command) runs x1-validator-harvest-earnings' `harvest`. Each feature's `docs/project-commands.md` lists its own, with their options: [x1-validator-private-rpc's](../x1-validator-private-rpc/docs/project-commands.md) and [x1-validator-harvest-earnings'](../x1-validator-harvest-earnings/docs/project-commands.md).
+Each command of the programs the features ship, such as x1-validator-private-rpc's `apply`, and each standalone tool, such as its `nginx` upgrade check, also has an `npm` command, which [Run a Feature's Command or a Standalone Tool](#run-a-features-command-or-a-standalone-tool) lists. Each feature's `docs/project-commands.md` lists its own, with their options: [x1-validator-private-rpc's](../x1-validator-private-rpc/docs/project-commands.md) and [x1-validator-harvest-earnings'](../x1-validator-harvest-earnings/docs/project-commands.md).
 
 ---
 
@@ -12,7 +12,7 @@ The programs the features ship, such as x1-validator-private-rpc's commands and 
 
 - [Passing Flags](#passing-flags)
 - [Getting Help on Any Command](#getting-help-on-any-command)
-- [Run a Feature's Command](#run-a-features-command)
+- [Run a Feature's Command or a Standalone Tool](#run-a-features-command-or-a-standalone-tool)
 - [Developer Tools](#developer-tools)
 - [Test](#test)
 - [Commands That Are Usually Not Run Alone](#commands-that-are-usually-not-run-alone)
@@ -34,7 +34,7 @@ The `--` is what tells `npm` that the rest belongs to the script rather than to 
 
 ## Getting Help on Any Command
 
-Every command runs one of the project's scripts, or a feature's command, and takes `--help`, or `-h`. It prints the flags, an example of each common use, and the exit codes, and exits without doing anything:
+Every command runs one of the project's scripts, a feature's command or a standalone tool, and takes `--help`, or `-h`. It prints the flags, an example of each common use, and the exit codes, and exits without doing anything:
 
 ```sh
 npm run check -- --help
@@ -44,17 +44,33 @@ npm run test:system -- --help
 npm run x1vs-harvest -- --help
 ```
 
-The help is made from the flags each script or command declares, so the two can't drift apart.
+The help is made from the flags each script, command or tool declares, so the two can't drift apart.
 
 ---
 
-## Run a Feature's Command
+## Run a Feature's Command or a Standalone Tool
 
-Each `npm` command here runs a feature's command, and takes its flags. Its name is `x1vs-`, for X1 Validator Services, then the command's name.
+Each `npm` command here runs a command of a feature's tool, or a standalone tool, and takes its flags, after the `--` of [Passing Flags](#passing-flags). Its name is `x1vs-`, for X1 Validator Services, then the command's or the tool's name. The table links each one to the doc that says what it does, with its flags. On a validator, put `nvm exec 24` before `npm`, as in `nvm exec 24 npm run x1vs-url`: the validator's default `node` is too old, as x1-validator-private-rpc's [Running a Command](../x1-validator-private-rpc/docs/project-commands.md#running-a-command) explains.
 
-| Command | Flags | Description | Example |
-| ------- | ----- | ----------- | ------- |
-| `x1vs-harvest` | [`harvest`'s](../x1-validator-harvest-earnings/docs/project-commands.md#the-tools-commands) | Runs x1-validator-harvest-earnings' `harvest`, which withdraws XNT from a validator's vote account to a wallet. On a validator, run it on Node.js 24, as that feature's [Running a Command](../x1-validator-harvest-earnings/docs/project-commands.md#running-a-command) shows. | `npm run x1vs-harvest` · `npm run x1vs-harvest -- --network mainnet` |
+| Command | Runs |
+| ------- | ---- |
+| `x1vs-apply` | x1-validator-private-rpc's [`apply`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-ensure` | x1-validator-private-rpc's [`ensure`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-add-api-key` | x1-validator-private-rpc's [`add-api-key`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-remove-api-key` | x1-validator-private-rpc's [`remove-api-key`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-url` | x1-validator-private-rpc's [`url`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-ensure-there-is-at-least-one-rpc-api-key` | x1-validator-private-rpc's [`ensure-there-is-at-least-one-rpc-api-key`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-turn-off-private-rpc` | x1-validator-private-rpc's [`turn-off-private-rpc`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-turn-on-private-rpc` | x1-validator-private-rpc's [`turn-on-private-rpc`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-undo-apply` | x1-validator-private-rpc's [`undo-apply`](../x1-validator-private-rpc/docs/project-commands.md#the-tools-commands) |
+| `x1vs-validate-nginx-upgrade` | x1-validator-private-rpc's standalone tool [`validate-nginx-upgrade`](../x1-validator-private-rpc/docs/project-commands.md#the-standalone-tools) |
+| `x1vs-check-my-private-rpc` | x1-validator-private-rpc's standalone tool [`check-my-private-rpc`](../x1-validator-private-rpc/docs/project-commands.md#the-standalone-tools) |
+| `x1vs-harvest` | x1-validator-harvest-earnings' [`harvest`](../x1-validator-harvest-earnings/docs/project-commands.md#the-tools-commands) |
+| `x1vs-balance` | x1-validator-harvest-earnings' [`balance`](../x1-validator-harvest-earnings/docs/project-commands.md#the-tools-commands) |
+| `x1vs-detect-solana-cli` | the shared standalone tool [`detect-solana-cli`](../README.md#shared-tools) |
+| `x1vs-install-solana-cli` | the shared standalone tool [`install-solana-cli`](../README.md#shared-tools) |
+
+For example, `npm run x1vs-harvest -- --network mainnet` runs `harvest` on mainnet, and `npm run x1vs-install-solana-cli -- --solana-version ^2.2.0` installs the newest release of the `solana` CLI that matches `^2.2.0`.
 
 ---
 

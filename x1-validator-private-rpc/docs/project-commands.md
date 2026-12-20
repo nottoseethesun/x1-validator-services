@@ -30,6 +30,8 @@ A command's options go after its name, as in `apply --dry-run`: `apply` sets the
 
 The tool also has a launcher, `x1-validator-private-rpc/bin/x1-validator-private-rpc`, a small script that runs the tool on the newest Node.js 24 that `nvm` holds. To type the tool's name instead, from any folder, link the launcher into `~/.local/bin`, as the README's [Usage](../README.md#usage) section shows. Then `x1-validator-private-rpc url` does the same as the command above.
 
+Each command also has an `npm` command, named `x1vs-` and the command's name, which [the project's `npm` commands](../../docs/npm-project-commands.md#run-a-features-command-or-a-standalone-tool) list. From the project's folder, `nvm exec 24 npm run x1vs-url` does the same as the command above. A command's options go after a `--`, as in `nvm exec 24 npm run x1vs-apply -- --dry-run`.
+
 Before a run that can change the system, most commands show the tool's disclaimer, and go on only once you affirm it. The README's [Disclaimer](../README.md#disclaimer) says which runs show it.
 
 ---
@@ -68,7 +70,7 @@ The commands other than `apply` keep the rpc private, manage the api keys, turn 
 
 ## The Standalone Tools
 
-Each standalone tool is a script of its own, not a command of the tool. You start it with `nvm exec 24 node` and the script's path, from the project's folder.
+Each standalone tool is a script of its own, not a command of the tool. You start it with `nvm exec 24 node` and the script's path, from the project's folder. Each also has an `npm` command, named `x1vs-` and the tool's name, such as `nvm exec 24 npm run x1vs-check-my-private-rpc`.
 
 | Tool | Options | Description | Example |
 | ---- | ------- | ----------- | ------- |

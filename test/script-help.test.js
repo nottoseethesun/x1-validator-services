@@ -13,7 +13,10 @@
  * that each script stops on a Node.js older than the one `engines` in
  * package.json names, and that every `npm run` target runs one of the
  * scripts, or a command of one of the project's programs, whose help it
- * then prints, so each target's help is the project's own.
+ * then prints, so each target's help is the project's own. Last, it
+ * tests that each command of a program, and each program without
+ * commands, such as a standalone tool, has a target that runs it, named
+ * `x1vs-` and the command's name, or the name of the tool's folder.
  */
 
 import assert from "node:assert/strict";
@@ -93,6 +96,27 @@ function runScript(script, args) {
   });
 }
 
+/**
+ * Lists the commands a program's help lists under `Commands:`.
+ * @param {string} file  The program's path, relative to the root.
+ * @returns {string[]} The commands' names, such as `harvest`, or none
+ *   for a program without commands, such as a standalone tool.
+ */
+function commandsOf(file) {
+  const help = runScript(file, ["--help"]).stdout;
+  const heading = "\nCommands:\n";
+  const start = help.indexOf(heading);
+  if (start === -1) {
+    return [];
+  }
+  return help
+    .slice(start + heading.length)
+    .split("\n\n")[0]
+    .split("\n")
+    .filter((line) => /^ {2}\S/.test(line))
+    .map((line) => line.trim().split(" ")[0]);
+}
+
 test("there are scripts to check", () => {
   assert.ok(runnableScripts().includes("scripts/check.js"));
 });
@@ -126,6 +150,20 @@ test("every npm run target runs one of the scripts, whose help the tests below c
       );
     } else {
       assert.ok(scripts.includes(file), `${target}: ${command}`);
+    }
+  }
+});
+
+test("each command of a program, and each program without commands, has an npm run target, x1vs- and its name, that runs it", () => {
+  const targets = npmTargets();
+  for (const file of entryPointFiles(projectRoot())) {
+    const commands = commandsOf(file);
+    const wanted =
+      commands.length === 0
+        ? [[path.basename(path.dirname(file)), `node ${file}`]]
+        : commands.map((name) => [name, `node ${file} ${name}`]);
+    for (const [name, command] of wanted) {
+      assert.equal(targets[`x1vs-${name}`], command, `x1vs-${name}`);
     }
   }
 });

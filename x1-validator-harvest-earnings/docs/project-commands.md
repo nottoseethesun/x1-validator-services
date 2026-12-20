@@ -27,10 +27,10 @@ nvm exec 24 node x1-validator-harvest-earnings/src/cli.js balance
 
 Once you link the tool's launcher into `~/.local/bin`, as the README's [Type the Tool's Name](../README.md#type-the-tools-name) shows, `x1-validator-harvest-earnings balance` does the same.
 
-`harvest` also has an `npm` command, [`x1vs-harvest`](../../docs/npm-project-commands.md#run-a-features-command). From the project's folder, it does the same as `nvm exec 24 node x1-validator-harvest-earnings/src/cli.js harvest`, and takes the same options, after a `--`:
+Each command also has an `npm` command, named `x1vs-` and the command's name, which [the project's `npm` commands](../../docs/npm-project-commands.md#run-a-features-command-or-a-standalone-tool) list. Run from the project's folder, the first line below does the same as the command above. A command's options go after a `--`, as on the second:
 
 ```bash
-nvm exec 24 npm run x1vs-harvest
+nvm exec 24 npm run x1vs-balance
 nvm exec 24 npm run x1vs-harvest -- --network mainnet
 ```
 
