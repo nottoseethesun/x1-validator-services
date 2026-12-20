@@ -77,6 +77,9 @@ const HIGH_RISK_PERCENT = 95;
  * - the harvest's reads of the vote account, the amount it can give, the
  *   check of the amount and the addresses, the withdrawal it starts, and
  *   the settings file it saves
+ * - the search for the solana CLI, with its check of a minimum version,
+ *   and its install, which picks the release, downloads Anza's installer
+ *   and runs it
  * @type {string[]}
  */
 const HIGH_RISK_FILES = [
@@ -101,6 +104,8 @@ const HIGH_RISK_FILES = [
   "x1-validator-harvest-earnings/src/cli/amount.js",
   "x1-validator-harvest-earnings/src/cli/harvest.js",
   "x1-validator-harvest-earnings/src/cli/save-settings.js",
+  "util/detect-solana-cli/detect.js",
+  "util/install-solana-cli/install.js",
 ];
 
 /** Where the gate writes its reports, relative to the project's root. */

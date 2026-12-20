@@ -290,6 +290,50 @@
     "test": "test/host.test.js"
   },
   {
+    "name": "a download writes any answer to the file, a redirect or an error page too",
+    "file": "src/lib/host.js",
+    "edits": [
+      {
+        "from": "if (status === 200) {",
+        "to": "if (status !== 0) {"
+      }
+    ],
+    "test": "test/host.test.js"
+  },
+  {
+    "name": "a download's file gets the default mode, not the one given",
+    "file": "src/lib/host.js",
+    "edits": [
+      {
+        "from": "fs.createWriteStream(filePath, { mode, flags: \"wx\" })",
+        "to": "fs.createWriteStream(filePath, { flags: \"wx\" })"
+      }
+    ],
+    "test": "test/host.test.js"
+  },
+  {
+    "name": "a download follows a redirect to another protocol",
+    "file": "src/lib/host.js",
+    "edits": [
+      {
+        "from": "if (next.protocol !== protocol) {",
+        "to": "if (next.protocol === \"\") {"
+      }
+    ],
+    "test": "test/host.test.js"
+  },
+  {
+    "name": "a download follows one redirect past its limit",
+    "file": "src/lib/host.js",
+    "edits": [
+      {
+        "from": "} else if (redirects === 0) {",
+        "to": "} else if (redirects < 0) {"
+      }
+    ],
+    "test": "test/host.test.js"
+  },
+  {
     "name": "add-api-key shows the new keys after nginx's list",
     "file": "src/cli/add-api-key.js",
     "edits": [

@@ -81,6 +81,20 @@ export function homePath(value, homeDir) {
 }
 
 /**
+ * Gives a path in the account's home folder as one that starts with
+ * `~/`, as a command printed for a person to copy shows it, which the
+ * shell turns back into the full path. Other paths stay as they are.
+ * @param {string} filePath  The full path.
+ * @param {string} homeDir  The account's home folder.
+ * @returns {string}
+ */
+export function pathFromHome(filePath, homeDir) {
+  return filePath.startsWith(`${homeDir}/`)
+    ? `~${filePath.slice(homeDir.length)}`
+    : filePath;
+}
+
+/**
  * Finds x1console's start script.
  * @param {object} settings  The tool's settings: x1consoleDir and
  *   startScriptFile.

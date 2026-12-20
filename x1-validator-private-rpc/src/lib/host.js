@@ -8,14 +8,17 @@
  * - writing and removing files root owns, and files the tool's own
  *   account owns, and reading files
  * - locking a folder, so two commands never change its files at once
- * - http and https requests, json posts, and https requests to an
- *   address under a hostname, which also report the server's certificate
+ * - http and https requests, json posts, downloads written to a file,
+ *   and https requests to an address under a hostname, which also report
+ *   the server's certificate
  * - name lookups, and the machine's own addresses
  * - the names of the programs that work in a folder, read from /proc
  * - picking a free port, and pausing
  *
  * x1-validator-harvest-earnings, the project's second feature, uses this
- * host too, to run the solana CLI, read the X1 rpc and save its settings.
+ * host too, to run the solana CLI, read the X1 rpc and save its settings,
+ * and so do the project's shared tools in util/, which find the solana
+ * CLI and install it.
  *
  * Other modules' tests pass a stand-in with the same functions instead.
  * This module's own tests, in test/host.test.js, run these functions as
@@ -41,6 +44,7 @@ import https from "node:https";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { pipeline } from "node:stream/promises";
 import { mustSucceed } from "./command-result.js";
 
 /**
@@ -49,6 +53,9 @@ import { mustSucceed } from "./command-result.js";
  * rpc, see who's asking.
  */
 const USER_AGENT = "x1-validator-services";
+
+/** How many redirects a download follows. */
+export const MAX_REDIRECTS = 5;
 
 /**
  * Runs a command and waits for it, capturing what it prints. A command
@@ -222,6 +229,78 @@ function get(client, url, timeoutMs) {
     });
     request.on("timeout", () => {
       const { origin } = new URL(url);
+      request.destroy(
+        new Error(`No answer from ${origin} in ${timeoutMs} ms.`),
+      );
+    });
+    request.on("error", reject);
+  });
+}
+
+/**
+ * Downloads a file over http or https, and writes it as it arrives, so
+ * a large program never sits whole in memory. It follows redirects, up
+ * to MAX_REDIRECTS, each only to the protocol the download started on,
+ * so an https download never goes on over http. An error names only the
+ * url's origin, never its path. A download that fails partway can leave
+ * part of the file, so write it in a folder that's removed after.
+ * @param {string} url  The address.
+ * @param {string} filePath  Where to write the file, which mustn't be
+ *   there yet.
+ * @param {number} mode  The file's mode, such as 0o700 for a program.
+ * @param {number} timeoutMs  How long to wait for an answer, and for
+ *   each part of it.
+ * @param {number} [redirects]  How many more redirects it may follow.
+ * @returns {Promise<number>} The http status: 200 once the file is
+ *   written, or the status of an answer that isn't the file, with
+ *   nothing written.
+ */
+function downloadFile(
+  url,
+  filePath,
+  mode,
+  timeoutMs,
+  redirects = MAX_REDIRECTS,
+) {
+  const { origin, protocol } = new URL(url);
+  const client = protocol === "https:" ? https : http;
+  return new Promise((resolve, reject) => {
+    const options = {
+      timeout: timeoutMs,
+      headers: { "User-Agent": USER_AGENT },
+    };
+    const request = client.get(url, options, (response) => {
+      const status = response.statusCode ?? 0;
+      const { location } = response.headers;
+      if (status === 200) {
+        const file = fs.createWriteStream(filePath, { mode, flags: "wx" });
+        pipeline(response, file).then(() => resolve(status), reject);
+        return;
+      }
+      response.resume();
+      if (
+        status < 300 ||
+        status > 399 ||
+        location === undefined ||
+        location === null
+      ) {
+        resolve(status);
+        return;
+      }
+      const next = new URL(location, url);
+      if (next.protocol !== protocol) {
+        reject(
+          new Error(`${origin} sent the download on to ${next.protocol}.`),
+        );
+      } else if (redirects === 0) {
+        reject(new Error(`${origin} sent the download on too many times.`));
+      } else {
+        resolve(
+          downloadFile(next.href, filePath, mode, timeoutMs, redirects - 1),
+        );
+      }
+    });
+    request.on("timeout", () => {
       request.destroy(
         new Error(`No answer from ${origin} in ${timeoutMs} ms.`),
       );
@@ -551,6 +630,9 @@ export function createHost({ sudoPrefix = ["sudo"] } = {}) {
     fileMode: (filePath) => fs.statSync(filePath).mode & 0o777,
     modifiedAt: (filePath) => fs.statSync(filePath).mtimeMs,
     homeDir: () => os.userInfo().homedir,
+    // The system and the processor, as Node.js names them, such as linux
+    // and x64.
+    machine: () => ({ platform: process.platform, arch: process.arch }),
     exists: (filePath) => fs.existsSync(filePath),
     programsIn,
     makeTempDir: () => {
@@ -560,6 +642,8 @@ export function createHost({ sudoPrefix = ["sudo"] } = {}) {
     },
     httpGet: (url, timeoutMs) => get(http, url, timeoutMs),
     httpsGet: (url, timeoutMs) => get(https, url, timeoutMs),
+    downloadFile: (url, filePath, mode, timeoutMs) =>
+      downloadFile(url, filePath, mode, timeoutMs),
     postJson,
     tlsGet,
     lookupIpv4: async (hostname) =>

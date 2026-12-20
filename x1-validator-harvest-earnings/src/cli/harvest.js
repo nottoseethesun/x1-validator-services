@@ -4,9 +4,14 @@
  * The harvest command, which withdraws XNT from the vote account to the
  * recipient, in two stages.
  *
- * Stage one reads and checks, and changes nothing. It checks that the
- * recipient isn't the vote account, that each signer's keypair file is
- * there, and that the solana CLI runs. It reads the vote account and
+ * Stage one checks and reads. It changes nothing, unless the person
+ * agrees to install the solana CLI. It checks that the recipient isn't
+ * the vote account, that each signer's keypair file is there, and that
+ * the solana CLI, which stage two runs, is on this computer: the
+ * validator, or the one a Ledger plugs into. When the CLI isn't there, a
+ * run that asks questions offers to install it, through the project's
+ * util/install-solana-cli, and a run given every option stops, naming
+ * that tool. Stage one then reads the vote account and
  * works out what it can give, and reads the recipient's balance. It
  * prints all of it, and warns when the recipient holds nothing, since a
  * mistyped address holds nothing too. Then the amount is checked
@@ -19,8 +24,18 @@
  * straight on: a Ledger's approval is then its one stop.
  */
 
-import { mustSucceed } from "../../../x1-validator-private-rpc/src/lib/command-result.js";
-import { homePath } from "../../../x1-validator-private-rpc/src/cli/feature-paths.js";
+import {
+  homePath,
+  pathFromHome,
+} from "../../../x1-validator-private-rpc/src/cli/feature-paths.js";
+import {
+  cliFolder,
+  findSolanaCli,
+} from "../../../util/detect-solana-cli/detect.js";
+import {
+  installCommand,
+  installSolanaCli,
+} from "../../../util/install-solana-cli/install.js";
 import { readHarvestFigures } from "../lib/harvestable.js";
 import { readBalance, rpcUrlOf } from "../lib/rpc.js";
 import { formatXnt } from "../lib/xnt.js";
@@ -42,9 +57,6 @@ export const HARVEST_SETTINGS = [
   "authorizedWithdrawer",
   "feePayer",
 ];
-
-/** Where x1console installs the solana CLI. */
-const SOLANA_FOLDER = "~/.local/share/solana/install/active_release/bin";
 
 /** How a signer that's a Ledger starts. */
 const LEDGER = "usb://";
@@ -85,23 +97,38 @@ export function withdrawArguments(host, chosen, lamports) {
 }
 
 /**
- * Checks that the solana CLI runs.
- * @param {object} host  The host.
- * @returns {string} The first line of its version.
- * @throws {Error} When it isn't on the PATH, saying where x1console
- *   installs it, or when it fails.
+ * Finds the solana CLI. When it isn't on this computer, a run that asks
+ * questions offers to install it, and a run given every option stops.
+ * @param {object} run  The run.
+ * @param {boolean} asks  Whether the run asks questions.
+ * @returns {Promise<import("../../../util/detect-solana-cli/detect.js").FoundCli>}
+ * @throws {Error} When the CLI isn't here, and isn't installed now,
+ *   saying how to install it.
  */
-function solanaVersion(host) {
-  const result = host.run("solana", ["--version"]);
-  if (result.status === 127) {
-    throw new Error(
-      "The solana CLI isn't on the PATH. x1console installs it in " +
-        `${SOLANA_FOLDER}: add that folder to the PATH, then run the tool ` +
-        "again.",
-    );
+async function solanaCli(run, asks) {
+  const { host } = run;
+  const found = findSolanaCli(host);
+  if (found.command !== "") {
+    return found;
   }
-  mustSucceed(result, "solana --version");
-  return result.stdout.trim().split("\n")[0];
+  const missing =
+    "The solana CLI isn't on this computer, and the harvest needs it to " +
+    "sign and send the withdrawal.";
+  const later =
+    `To install it, run ${installCommand(host.homeDir())}, then run the ` +
+    "tool again.";
+  if (asks !== true) {
+    throw new Error(`${missing} ${later}`);
+  }
+  run.err(
+    `${missing} Anza's installer, which x1console runs on a validator, ` +
+      `can put it in ${pathFromHome(cliFolder(host.homeDir()), host.homeDir())}. ` +
+      "It's a large download.",
+  );
+  if ((await run.prompts.ask("Install the solana CLI now?")) !== true) {
+    throw new Error(`Nothing was installed or withdrawn. ${later}`);
+  }
+  return installSolanaCli(host);
 }
 
 /**
@@ -130,12 +157,15 @@ function checkAddressesAndSigners(host, chosen) {
  * Runs stage one.
  * @param {object} run  The run.
  * @param {object} chosen  The run's settings.
- * @returns {Promise<import("../lib/harvestable.js").HarvestFigures>}
+ * @param {boolean} asks  Whether the run asks questions.
+ * @returns {Promise<{figures: import("../lib/harvestable.js").HarvestFigures,
+ *   cli: import("../../../util/detect-solana-cli/detect.js").FoundCli}>}
+ *   What the vote account can give, and the solana CLI.
  */
-async function stageOne(run, chosen) {
+async function stageOne(run, chosen, asks) {
   const { host, out, err } = run;
   checkAddressesAndSigners(host, chosen);
-  const cli = solanaVersion(host);
+  const cli = await solanaCli(run, asks);
   const figures = await readHarvestFigures(
     host,
     chosen.rpcUrl,
@@ -149,7 +179,7 @@ async function stageOne(run, chosen) {
     ["Withdraw authority's signer", chosen.authorizedWithdrawer],
     ["Fee payer's signer", chosen.feePayer],
     ["Rpc", new URL(chosen.rpcUrl).origin],
-    ["solana CLI", cli],
+    ["solana CLI", cli.version],
   ]);
   if (received === 0n) {
     err(
@@ -158,7 +188,7 @@ async function stageOne(run, chosen) {
         "mistyped address can't be spent by anyone.",
     );
   }
-  return figures;
+  return { figures, cli };
 }
 
 /**
@@ -166,9 +196,11 @@ async function stageOne(run, chosen) {
  * @param {object} run  The run.
  * @param {object} chosen  The run's settings.
  * @param {bigint} lamports  The amount.
+ * @param {import("../../../util/detect-solana-cli/detect.js").FoundCli} cli
+ *   The solana CLI.
  * @returns {Promise<number>} The exit code.
  */
-async function stageTwo(run, chosen, lamports) {
+async function stageTwo(run, chosen, lamports, cli) {
   const { host, out, err } = run;
   if (
     [chosen.authorizedWithdrawer, chosen.feePayer].some((signer) =>
@@ -182,7 +214,7 @@ async function stageTwo(run, chosen, lamports) {
     );
   }
   const status = host.runOnTerminal(
-    "solana",
+    cli.command,
     withdrawArguments(host, chosen, lamports),
   );
   if (status !== 0) {
@@ -228,7 +260,7 @@ export async function runHarvest(run, options) {
       await offerToSave(run, settings);
     }
     const chosen = { ...settings, rpcUrl: rpcUrlOf(settings.network) };
-    const figures = await stageOne(run, chosen);
+    const { figures, cli } = await stageOne(run, chosen, asks);
     if (figures.harvestable === 0n) {
       run.err(`There's nothing to harvest. ${keptText(figures)}`);
       return 1;
@@ -248,7 +280,7 @@ export async function runHarvest(run, options) {
       run.out("Nothing was withdrawn.");
       return 1;
     }
-    return await stageTwo(run, chosen, lamports);
+    return await stageTwo(run, chosen, lamports, cli);
   } finally {
     printCommandForLater(run, "harvest", { ...settings, amount });
   }

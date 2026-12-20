@@ -3,7 +3,8 @@
  * @file scripts/check-code-fuzzing.js
  * @description
  * `npm run test:fuzzing`, and the gate's last stage, code-fuzzing: it
- * makes each feature's code-fuzzing changes in its code, in memory only,
+ * makes each feature's code-fuzzing changes in its code, and the root's
+ * in its shared tools, in memory only,
  * each in a process of its own, side by side, as many at once as the
  * machine has processors, and checks that a test fails for each, as
  * scripts/_code-fuzzing.js describes. Run it with `--help` for its usage,
@@ -13,7 +14,7 @@
 import os from "node:os";
 import { checkCodeFuzzing } from "./_code-fuzzing.js";
 import { projectRoot, requireMinNode, scriptProgram } from "./_tools.js";
-import { FEATURES } from "./lint-targets.js";
+import { CODE_FUZZING_PLACES } from "./lint-targets.js";
 
 /**
  * Checks every feature's code-fuzzing changes, and exits with the verdict.
@@ -24,7 +25,8 @@ async function main() {
     "scripts/check-code-fuzzing.js",
     "Code-fuzzing: checks that the tests catch the changes each feature " +
       "lists in its test/code-fuzzing.json, small changes to its code, of " +
-      "the kind a slip in an edit would make. It makes each in memory only, " +
+      "the kind a slip in an edit would make, and the changes the root's " +
+      "test/code-fuzzing.json lists in the shared tools of its util/. It makes each in memory only, " +
       "and runs the test file its entry names, in a process of its own. " +
       "That test file must fail. A change's run still going after 5 " +
       "minutes is stopped, and counts as caught. The runs go side by side.",
@@ -49,7 +51,7 @@ async function main() {
   requireMinNode("scripts/check-code-fuzzing.js");
   const passed = await checkCodeFuzzing({
     root: projectRoot(),
-    features: FEATURES,
+    features: CODE_FUZZING_PLACES,
     concurrency: os.availableParallelism(),
   });
   process.exit(passed === true ? 0 : 1);

@@ -10,7 +10,7 @@
 
 ## Overview
 
-X1 Validator Services holds features: tools whose code runs on an X1 validator itself, each in a folder of its own, with a README that gives its install steps and use. The first, x1-validator-private-rpc, is a command-line tool that makes the validator's rpc private and puts it behind an https url that carries an api key. The second, x1-validator-harvest-earnings, is a command-line tool that withdraws the validator's earnings from its vote account to a wallet.
+X1 Validator Services holds features: tools for an X1 validator, each in a folder of its own, with a README that gives its install steps and use. The first, x1-validator-private-rpc, is a command-line tool that runs on the validator itself, and makes the validator's rpc private and puts it behind an https url that carries an api key. The second, x1-validator-harvest-earnings, is a command-line tool that withdraws the validator's earnings from its vote account to a wallet. It runs on the validator, or on another computer, such as your own. The project also holds tools that any feature can use, as [Shared Tools](#shared-tools) says.
 
 ## Install
 
@@ -18,9 +18,9 @@ Install the code once, then each feature you want. Run every `npm` command from 
 
 ### Get the Code
 
-The project needs Node.js 24 or newer, while `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts on Node.js 20.0.0. `x1console` installs that one with `nvm`, the Node.js version manager, which holds several versions side by side. So the steps below add the newest Node.js 24 with `nvm install 24`: of the two long-term-support majors CI tests, 24 and 26, the older one, since a validator can't always move to the newest at once. `nvm install` leaves 20.0.0 the default, the one each new login finds first on its PATH. So the commands these docs give start Node.js and `npm` through `nvm exec 24`, which runs them on Node.js 24. `npm ci` installs the packages the project runs on, into `node_modules`.
+The project needs Node.js 24 or newer, while `x1console`, an outside program that installs an X1 validator and starts it, runs its own scripts on Node.js 20.0.0. `x1console` installs that one with `nvm`, the Node.js version manager, which holds several versions side by side. So the steps below add the newest Node.js 24 with `nvm install 24`: of the two long-term-support majors CI tests, 24 and 26, the older one, since a validator can't always move to the newest at once. `nvm install` leaves 20.0.0 the default, the one each new login finds first on its PATH. So the commands these docs give start Node.js and `npm` through `nvm exec 24`, which runs them on Node.js 24. A command that asks a program for its help puts `--` after the `24`, as in `nvm exec 24 -- node x1-validator-harvest-earnings/src/cli.js --help`: `nvm` answers a `--help`, `-h` or `help` anywhere on its own command line with its own help, unless a `--` comes before it. `npm ci` installs the packages the project runs on, into `node_modules`.
 
-On the validator, as the validator's account:
+On the validator, as the validator's account, or, for a feature that runs on another computer, as your own account there, once `git` and `nvm` are installed on it:
 
 ```bash
 git clone https://github.com/nottoseethesun/x1-validator-services.git ~/x1-validator-services
@@ -40,6 +40,29 @@ Each feature's own steps are in its README:
 
 - [x1-validator-private-rpc](x1-validator-private-rpc/README.md)
 - [x1-validator-harvest-earnings](x1-validator-harvest-earnings/README.md)
+
+### Shared Tools
+
+The project's `util/` folder holds tools that any feature can use, and that you can run yourself. Each is a script of its own: start it with `nvm exec 24 node` and the script's path, from the project's folder. Each answers `--help`, with the `--` after the `24` that [Get the Code](#get-the-code) explains, such as `nvm exec 24 -- node util/install-solana-cli/index.js --help`.
+
+Two of them find the `solana` CLI and install it. The `solana` CLI is the command-line program that signs transactions and sends them to the X1 network, and x1-validator-harvest-earnings needs it. Anza, the company that maintains the CLI, publishes it with an installer, which `x1console` runs on a validator, and which puts the CLI in `~/.local/share/solana/install/active_release/bin`. The CLI's versions are semantic versions, such as `2.2.20`: three numbers, the major, the minor and the patch, compared in that order.
+
+`detect-solana-cli` says whether the CLI is on the computer it runs on. Given `--min-version`, a semantic version, it counts only a CLI of that version or newer, and it refuses a value of another form, such as `2.2`. It looks on the PATH, then in the installer's folder. It prints `true` or `false`, so a script can read the answer, and says on stderr what it found:
+
+```bash
+cd ~/x1-validator-services
+nvm exec 24 node util/detect-solana-cli/index.js --min-version 2.2.20
+```
+
+`install-solana-cli` installs Anza's newest stable release of the CLI, the one `x1console` installs. Given `--solana-version`, it installs another: a version, such as `2.2.20`, or the newest release that matches a range of versions, written as `package.json` writes a dependency's, such as `^2.2.0` or `~2.2.0`. It finds the releases in Anza's list of them on GitHub. As in `package.json`, a pre-release, such as `4.5.0-beta.0`, matches only a range that names a pre-release of the same version. Quote a range that holds a space, `<`, `>` or `|`, such as `">=2.2.0 <2.3.0"`, so that the shell passes it whole. The tool installs even when a CLI is there already, and the installer's folder then holds the release installed.
+
+The tool downloads the build of Anza's installer for the computer's system and processor, and for the release, from Anza's site, `https://release.anza.xyz`, and runs it. Anza builds the installer for Linux on x86-64 processors, and for macOS. On any other computer, the tool stops and says so. The installer downloads the release, a large download. It also adds its folder to the PATH in your shell's start-up file, such as `~/.profile`, so a terminal opened after the install finds the CLI by its name. x1-validator-harvest-earnings offers the same install of the stable release when it doesn't find the CLI:
+
+```bash
+cd ~/x1-validator-services
+nvm exec 24 node util/install-solana-cli/index.js
+nvm exec 24 node util/install-solana-cli/index.js --solana-version ^2.2.0
+```
 
 ### Credentials
 

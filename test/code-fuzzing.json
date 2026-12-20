@@ -1,0 +1,189 @@
+[
+  {
+    "name": "a minimum that isn't a semantic version is taken, not refused",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "    throw new Error(minVersionProblem(minimum));\n  }\n  const older = [];",
+        "to": "  }\n  const older = [];"
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  },
+  {
+    "name": "the CLI is looked for on the PATH alone, never in the installer's folder",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "  const places = [\"solana\", path.join(cliFolder(host.homeDir()), \"solana\")];",
+        "to": "  const places = [\"solana\"];"
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  },
+  {
+    "name": "every CLI meets a minimum, whatever its version",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "  if (minVersion === \"\") {",
+        "to": "  if (minVersion !== null) {"
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  },
+  {
+    "name": "a CLI whose version can't be compared meets a minimum",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "  return semver.valid(version) !== null && semver.gte(version, minVersion);",
+        "to": "  return semver.valid(version) === null || semver.gte(version, minVersion);"
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  },
+  {
+    "name": "a CLI of exactly the minimum version doesn't count",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "semver.gte(version, minVersion)",
+        "to": "semver.gt(version, minVersion)"
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  },
+  {
+    "name": "a CLI too old for the minimum goes unreported",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "    older.push({ command, version });",
+        "to": ""
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  },
+  {
+    "name": "Linux gets the Mac's build of the installer",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "  [\"linux x64\", \"x86_64-unknown-linux-gnu\"],",
+        "to": "  [\"linux x64\", \"x86_64-apple-darwin\"],"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "a range picks the oldest of Anza's releases that matches it",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "semver.maxSatisfying(await anzaVersions(host), version)",
+        "to": "semver.minSatisfying(await anzaVersions(host), version)"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "an exact version is looked up in Anza's list",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "  if (exact !== null) {",
+        "to": "  if (exact === \"\") {"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "Anza's list is read no further than its first page",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "page === 1 || releases.length === PAGE_SIZE;",
+        "to": "page === 1;"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "the installer always installs the stable release, whatever release was picked",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "host.runOnTerminal(path.join(folder, INSTALLER), [release])",
+        "to": "host.runOnTerminal(path.join(folder, INSTALLER), [STABLE])"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "the CLI the install gives is the PATH's, not the one in the installer's folder",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "  const command = path.join(cliFolder(host.homeDir()), \"solana\");",
+        "to": "  const command = \"solana\";"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "the downloaded installer is a program anyone can run",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "host.downloadFile(url, filePath, 0o700, TIMEOUT_MS)",
+        "to": "host.downloadFile(url, filePath, 0o755, TIMEOUT_MS)"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "the install runs an installer that failed to download",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "  if (status !== 200) {",
+        "to": "  if (status === 0) {"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "the install goes on after its installer failed",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "  if (status !== 0) {",
+        "to": "  if (status === 1) {"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "the install leaves its temporary folder behind",
+    "file": "util/install-solana-cli/install.js",
+    "edits": [
+      {
+        "from": "    host.removeUserTree(folder);",
+        "to": "    host.makeTempDir();"
+      }
+    ],
+    "test": "test/install-solana-cli.test.js"
+  },
+  {
+    "name": "a solana CLI that can't start is an error, not a missing CLI",
+    "file": "util/detect-solana-cli/detect.js",
+    "edits": [
+      {
+        "from": "  if (result.status === 127) {",
+        "to": "  if (result.status === 1) {"
+      }
+    ],
+    "test": "test/detect-solana-cli.test.js"
+  }
+]

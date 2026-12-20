@@ -106,6 +106,12 @@ export function sudoCalls(calls) {
  *   http requests.
  * @param {(url: string) => Promise<object>} [scenario.httpsGet]  Answers
  *   https requests.
+ * @param {(url: string) => Promise<{status: number, body: string}>}
+ *   [scenario.downloadFile]  Answers downloads. An answer with status 200
+ *   writes its body to the file, with the mode asked for.
+ * @param {{platform: string, arch: string}} [scenario.machine]  The
+ *   system and the processor, as Node.js names them: linux and x64,
+ *   unless given.
  * @param {(url: string, body: unknown) => Promise<object>}
  *   [scenario.postJson]  Answers json posts.
  * @param {(target: object) => Promise<object>} [scenario.tlsGet]
@@ -121,6 +127,8 @@ export function createFakeHost({
   folders = [],
   httpGet = async () => ({ status: 200, body: "ok\n" }),
   httpsGet = async () => ({ status: 404, body: "" }),
+  downloadFile = async () => ({ status: 404, body: "" }),
+  machine = { platform: "linux", arch: "x64" },
   postJson = async () => ({ status: 404, body: "" }),
   tlsGet = async () => {
     throw new Error("connect ECONNREFUSED");
@@ -246,11 +254,21 @@ export function createFakeHost({
       return modified.get(filePath) ?? 0;
     },
     homeDir: () => "/home/validator",
+    machine: () => machine,
     exists: (filePath) => files.has(filePath),
     programsIn: (folder) => programs.get(folder) ?? [],
     makeTempDir: () => "/tmp/fake-temp",
     httpGet,
     httpsGet,
+    downloadFile: async (url, filePath, mode) => {
+      calls.push({ kind: "downloadFile", url, path: filePath, mode });
+      const answer = await downloadFile(url);
+      if (answer.status === 200) {
+        files.set(filePath, answer.body);
+        modes.set(filePath, mode);
+      }
+      return answer.status;
+    },
     postJson,
     tlsGet,
     lookupIpv4: async (hostname) => {

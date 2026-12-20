@@ -6,13 +6,22 @@
  * option asks nothing and withdraws; a run that leaves one out asks,
  * offers to save, and asks before stage two. Then tests each stop:
  * an amount the vote account can't give, nothing to harvest, a no,
- * stage one's refusals, and a CLI that fails.
+ * stage one's refusals, and a CLI that fails. And tests a computer
+ * without the CLI: a run that asks offers to install it, and on a yes
+ * withdraws through the CLI the stand-in for Anza's installer put in its
+ * folder.
  */
 
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { cliFolder } from "../../util/detect-solana-cli/detect.js";
+import {
+  INSTALLER,
+  installCommand,
+  STABLE,
+} from "../../util/install-solana-cli/install.js";
 import { scriptedPrompts } from "../../x1-validator-private-rpc/test/helpers/scripted-prompts.js";
 import { ALL, amountProblem } from "../src/cli/amount.js";
 import { runBalance } from "../src/cli/balance.js";
@@ -323,33 +332,115 @@ test("a run that leaves an option out asks for it, offers to save, asks the amou
   }
 });
 
-test("stage one refuses a recipient that's the vote account, a keypair file that isn't there, and a solana CLI not on the PATH, before any read", async () => {
+test("stage one refuses a recipient that's the vote account, then a keypair file that isn't there, then, given every option, a solana CLI that isn't on this computer, before any read or install", async () => {
   const cases = [
     [
       { ...EVERY_OPTION, recipient: VOTE_ACCOUNT },
-      {},
-      "The recipient is the vote account itself. Give the wallet the harvest goes to.",
+      () =>
+        "The recipient is the vote account itself. Give the wallet the harvest goes to.",
     ],
     [
       { ...EVERY_OPTION, feePayer: "~/missing.json" },
-      {},
-      "The keypair file /home/validator/missing.json isn't there.",
+      (home) => `The keypair file ${home}/missing.json isn't there.`,
     ],
     [
       EVERY_OPTION,
-      { cliInstalled: false },
-      "The solana CLI isn't on the PATH. x1console installs it in " +
-        "~/.local/share/solana/install/active_release/bin: add that folder " +
-        "to the PATH, then run the tool again.",
+      (home) =>
+        "The solana CLI isn't on this computer, and the harvest needs it to " +
+        "sign and send the withdrawal. To install it, run " +
+        `${installCommand(home)}, then run the tool again.`,
     ],
   ];
-  for (const [options, how, message] of cases) {
+  for (const [options, message] of cases) {
     const chain = chainWith();
-    const { run } = harvestRun(chain, { how });
-    await assert.rejects(runHarvest(run, options), { message });
+    const { run } = harvestRun(chain, { how: { cliInstalled: false } });
+    await assert.rejects(runHarvest(run, options), {
+      message: message(run.host.homeDir()),
+    });
+    assert.deepEqual(run.prompts.asked, []);
     assert.deepEqual(chain.requests, []);
     assert.deepEqual(withdrawals(run.host), []);
   }
+});
+
+/**
+ * Runs harvest without the amount on a computer without the solana CLI,
+ * with every question answered the same way.
+ * @param {boolean} yes  The answer to every question.
+ * @returns {Promise<object>} The run's parts, the chain, its questions,
+ *   and its exit code, or the error that stopped it.
+ */
+async function runWithoutCli(yes) {
+  const chain = chainWith();
+  const prompts = scriptedPrompts({ ask: () => yes });
+  const { run, out, err } = harvestRun(chain, {
+    prompts,
+    how: { cliInstalled: false },
+  });
+  const outcome = await runHarvest(run, {
+    ...EVERY_OPTION,
+    amount: undefined,
+  }).catch((error) => error);
+  const questions = prompts.asked.filter((line) => /[?:] $|\?$/.test(line));
+  return { chain, run, out, err, questions, outcome };
+}
+
+test("a run that asks, on a computer without the solana CLI, offers to install it after the checks of the addresses, and a no stops the run before any read, saying how to install it", async () => {
+  const { chain, run, out, err, questions, outcome } =
+    await runWithoutCli(false);
+  assert.equal(
+    outcome.message,
+    "Nothing was installed or withdrawn. To install it, run " +
+      `${installCommand(run.host.homeDir())}, then run the tool again.`,
+  );
+  assert.deepEqual(questions, [
+    `Save these settings in ${run.files.overridePath}, as the answers the next run offers?`,
+    "Install the solana CLI now?",
+  ]);
+  assert.deepEqual(err, [
+    "The solana CLI isn't on this computer, and the harvest needs it to " +
+      "sign and send the withdrawal. Anza's installer, which x1console runs " +
+      "on a validator, can put it in " +
+      "~/.local/share/solana/install/active_release/bin. It's a large " +
+      "download.",
+  ]);
+  assert.deepEqual(chain.requests, []);
+  assert.deepEqual(withdrawals(run.host), []);
+  assert.equal(
+    commandForLater(out),
+    `${LAUNCHER} harvest --network testnet --vote-account ${VOTE_ACCOUNT} ` +
+      `--recipient ${RECIPIENT} --authorized-withdrawer "usb://ledger?key=0" ` +
+      '--fee-payer "usb://ledger?key=0"',
+  );
+});
+
+test("a yes installs the solana CLI with Anza's installer, then the run goes on, and withdraws through the CLI by its full path in the installer's folder", async () => {
+  const { chain, run, out, err, questions, outcome } =
+    await runWithoutCli(true);
+  assert.equal(outcome, 0, err.join("\n"));
+  assert.deepEqual(questions, [
+    `Save these settings in ${run.files.overridePath}, as the answers the next run offers?`,
+    "Install the solana CLI now?",
+    "Amount of XNT to harvest, or all [all]: ",
+    "Withdraw it now?",
+  ]);
+  const [installer, withdrawal, ...more] = withdrawals(run.host);
+  assert.equal(path.basename(installer.command), INSTALLER);
+  assert.deepEqual(installer.args, [STABLE]);
+  assert.equal(
+    withdrawal.command,
+    path.join(cliFolder(run.host.homeDir()), "solana"),
+  );
+  assert.deepEqual(more, []);
+  assert.ok(
+    rowsOf(out).some(
+      ([label, value]) => label === "solana CLI" && value === SOLANA_VERSION,
+    ),
+  );
+  assert.equal(
+    chain.accounts.get(VOTE_ACCOUNT).lamports,
+    rentExemptMinimum(3762),
+  );
 });
 
 test("a recipient that holds nothing gets a warning to check its address", async () => {

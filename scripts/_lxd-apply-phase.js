@@ -92,6 +92,7 @@ import {
   asUserArgs,
   asUserCaptured,
   existingPaths,
+  expect,
   firewallAllows,
   GUEST_HOME,
   GUEST_PROJECT,
@@ -304,19 +305,6 @@ function startRpc(name, address, isPrivate) {
     "for i in $(seq 1 20); do ss -ltnH 'sport = :8899' | grep -q . && exit 0; sleep 0.5; done; exit 1",
   ]);
   mustPass(listening, "Waiting for the rpc stand-in");
-}
-
-/**
- * Checks one fact about the container, collecting a failure.
- * @param {string[]} failures  Collects what's wrong.
- * @param {string} what  The fact, in words.
- * @param {boolean} holds  Whether it holds.
- */
-function expect(failures, what, holds) {
-  console.log(`${holds === true ? "ok  " : "FAIL"}  ${what}`);
-  if (holds === false) {
-    failures.push(what);
-  }
 }
 
 /**

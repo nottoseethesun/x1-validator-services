@@ -304,7 +304,7 @@ Run the tool as the validator's account, from the project root, on Node.js 24. I
 
 ```bash
 cd ~/x1-validator-services
-nvm exec 24 node x1-validator-private-rpc/src/cli.js --help
+nvm exec 24 -- node x1-validator-private-rpc/src/cli.js --help
 ```
 
 The tool's launcher, `x1-validator-private-rpc/bin/x1-validator-private-rpc`, runs the tool on the newest Node.js 24 that `nvm` holds. Once you link it into `~/.local/bin`, typing `x1-validator-private-rpc COMMAND` in any folder does the same as `nvm exec 24 node x1-validator-private-rpc/src/cli.js COMMAND` in the project root. To link the launcher:

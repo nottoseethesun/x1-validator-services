@@ -3,13 +3,17 @@
  * @description
  * Stand-ins for the tests: addresses that pass the tool's checks, an X1
  * rpc and the accounts it serves, a fake host whose solana CLI moves
- * lamports between them, and a run of a command. The rpc writes lamports
+ * lamports between them, or is installed by a stand-in for Anza's
+ * installer, and a run of a command. The rpc writes lamports
  * as json numbers of any size, as a real one does. Its rent-exempt
  * minimums follow X1 testnet's: 5080 lamports for each byte of an
  * account's data, and for the 128 bytes more that the network counts for
  * every account.
  */
 
+import path from "node:path";
+import { cliFolder } from "../../../util/detect-solana-cli/detect.js";
+import { INSTALLER } from "../../../util/install-solana-cli/install.js";
 import { createFakeHost } from "../../../x1-validator-private-rpc/test/helpers/fake-host.js";
 import { scriptedPrompts } from "../../../x1-validator-private-rpc/test/helpers/scripted-prompts.js";
 import { VOTE_PROGRAM } from "../../src/lib/rpc.js";
@@ -28,6 +32,9 @@ const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 /** What the stand-in solana CLI prints for its version. */
 export const SOLANA_VERSION =
   "solana-cli 2.2.20 (src:00000000; feat:1, client:Tachyon)";
+
+/** What the stand-in for Anza's installer downloads, its program. */
+const INSTALLER_PROGRAM = "stand-in for agave-install-init";
 
 /**
  * Gives the rent-exempt minimum of an account, as X1 testnet works it out.
@@ -128,7 +135,9 @@ function withdraw(accounts, [, from, to, amount]) {
 
 /**
  * Makes a fake host on a stand-in chain. Its solana CLI prints a version,
- * and its withdrawal moves the lamports.
+ * and its withdrawal moves the lamports. A CLI that isn't installed is
+ * found nowhere, until the stand-in for Anza's installer, once it's
+ * downloaded and run, puts it in the installer's folder, off the PATH.
  * @param {ReturnType<typeof fakeChain>} chain  The chain.
  * @param {object} [how]  How the CLI behaves.
  * @param {boolean} [how.cliInstalled]  Whether the CLI is on the PATH:
@@ -142,14 +151,20 @@ export function chainHost(
   chain,
   { cliInstalled = true, withdrawStatus = 0, files = new Map() } = {},
 ) {
-  return createFakeHost({
+  let cli = cliInstalled === true ? "solana" : "";
+  const host = createFakeHost({
     files,
     postJson: chain.postJson,
+    downloadFile: async () => ({ status: 200, body: INSTALLER_PROGRAM }),
     respond: (call) => {
       if (call.kind === "run") {
-        return cliInstalled === true
+        return call.command === cli
           ? { stdout: `${SOLANA_VERSION}\nmore\n` }
-          : { status: 127, stderr: "spawnSync solana ENOENT" };
+          : { status: 127, stderr: `spawnSync ${call.command} ENOENT` };
+      }
+      if (path.basename(call.command) === INSTALLER) {
+        cli = path.join(cliFolder(host.homeDir()), "solana");
+        return { status: 0 };
       }
       if (withdrawStatus === 0) {
         withdraw(chain.accounts, call.args);
@@ -157,6 +172,7 @@ export function chainHost(
       return { status: withdrawStatus };
     },
   });
+  return host;
 }
 
 /**

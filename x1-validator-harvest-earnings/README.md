@@ -8,13 +8,13 @@ A command-line tool that withdraws an X1 validator's earnings from its vote acco
 
 An X1 validator has a vote account, an account on the X1 network that holds the validator's votes. It also collects XNT, the network's coin, such as the validator's commission on its stakers' rewards. Only the vote account's withdraw authority, one address, can move that XNT out, by signing a withdrawal. The `solana` CLI, the command-line program that `x1console` installs on the validator, makes and sends such a withdrawal.
 
-x1-validator-harvest-earnings, the tool, harvests the earnings: it withdraws XNT from the vote account to a wallet, with the `solana` CLI. It leaves in the account what the X1 network makes it keep, and refuses an amount that would take more. It works on X1's mainnet and its testnet. It was built on testnet, which it uses unless you name mainnet.
+x1-validator-harvest-earnings, the tool, harvests the earnings: it withdraws XNT from the vote account to a wallet, with the `solana` CLI. It leaves in the account what the X1 network makes it keep, and refuses an amount that would take more. It works on X1's mainnet and its testnet. It was built on testnet, which it uses unless you name mainnet. It runs on the validator, or on another computer, such as your own, with the Ledger plugged into it.
 
 ### How It Works
 
 The tool has two commands. `harvest` withdraws, in two stages:
 
-1. Stage one reads and checks, and changes nothing. It reads the vote account through an rpc, the server through which a program reads the X1 network and sends it transactions. It prints what the account holds, what it must keep, and what it can give, which is the most you can harvest.
+1. Stage one reads and checks, and moves no XNT. On a computer without the `solana` CLI, it offers to install it, before it reads anything. It reads the vote account through an rpc, the server through which a program reads the X1 network and sends it transactions. It prints what the account holds, what it must keep, and what it can give, which is the most you can harvest.
 2. Stage two has the `solana` CLI sign and send the withdrawal, then prints the new balances. A Ledger, the hardware wallet that holds the withdraw authority's key, asks you to approve the withdrawal on its screen first.
 
 `balance` runs stage one alone.
@@ -40,26 +40,26 @@ Each command reads its settings, such as the network, `mainnet` or `testnet`, an
 
 ## Prerequisites
 
-- An X1 validator that `x1console` set up, which puts the `solana` CLI on your PATH, in `~/.local/share/solana/install/active_release/bin`.
+- A Linux computer to run the tool on: the validator, or another one, such as your own. On a computer without the `solana` CLI, the tool offers to install it, as [Run](#run) says.
 - The project's code and Node.js 24, from the project's [Get the Code](../README.md#get-the-code).
-- The vote account's withdraw authority, as a Ledger, or as a keypair file, a file that holds a key, such as the ones `x1console` keeps in `~/.config/solana`.
+- The vote account's withdraw authority, as a Ledger, or as a keypair file on the computer you run the tool on, a file that holds a key, such as the ones `x1console` keeps in `~/.config/solana` on the validator.
 
 With a Ledger, before you harvest:
 
-- Plug the Ledger into the validator, unlock it, and open its Solana app.
+- Plug the Ledger into the computer you run the tool on, unlock it, and open its Solana app.
 - Turn on blind signing in the Solana app's settings. The Ledger needs it to sign this withdrawal. The tool says so too, first, each time it runs.
 
 ---
 
 ## Install
 
-The tool comes with the project's code, so the project's [Get the Code](../README.md#get-the-code) installs it. It changes nothing on the validator but the files it writes in its own folder, when you save your settings.
+The tool comes with the project's code, so the project's [Get the Code](../README.md#get-the-code) installs it. It changes nothing on the computer you run it on but the files it writes in its own folder, when you save your settings, and the `solana` CLI, if you have it install that. That install also adds the CLI's folder to the PATH in your shell's start-up file, as the project's [Shared Tools](../README.md#shared-tools) says.
 
 ---
 
 ## Run
 
-Run `harvest` as the validator's account, from the project's folder, on Node.js 24:
+Run `harvest` from the project's folder, on Node.js 24, as the validator's account on the validator, or as your own account on another computer:
 
 ```bash
 cd ~/x1-validator-services
@@ -67,6 +67,8 @@ nvm exec 24 node x1-validator-harvest-earnings/src/cli.js harvest
 ```
 
 The tool first prints its notice about blind signing. Then it asks for each setting, with its saved setting, or the shipped default, in brackets: press Enter to take it. The first is the network the validator runs on: press Enter for `testnet`, the shipped default, or type `mainnet` for a validator on mainnet. The first time, the vote account and the recipient, the wallet the harvest goes to, have no saved setting, so you type them. On a validator that `x1console` set up, `solana address -k ~/.config/solana/vote.json` prints the vote account's address. Next, the tool offers to save your answers in your settings file, as the answers the next run offers. It saves them only if you answer `y`.
+
+On a computer without the `solana` CLI, stage one then says so, and asks `Install the solana CLI now? [y/N]`. `y` has the project's [`install-solana-cli`](../README.md#shared-tools) install it, a large download, and the run goes on. Any other answer stops the run, and its message gives the command that installs the CLI later.
 
 Stage one then prints what it found:
 
@@ -109,7 +111,7 @@ Every command takes `--help`, which lists its options, gives an example of each 
 
 ```bash
 cd ~/x1-validator-services
-nvm exec 24 node x1-validator-harvest-earnings/src/cli.js harvest --help
+nvm exec 24 -- node x1-validator-harvest-earnings/src/cli.js harvest --help
 ```
 
 [`docs/project-commands.md`](docs/project-commands.md) lists each command, with every option.
@@ -153,7 +155,7 @@ To make mainnet the answer the network's question offers, answer yes when the to
 
 #### Harvest Without Questions
 
-A run given every option asks nothing: not the settings, not whether to save them, and not whether to start stage two. Stage one runs, the amount is checked against what's harvestable, and stage two starts. With a Ledger, your approval on its screen is then the one stop. With a keypair file, nothing stops the withdrawal. Put the vote account's address in place of `VOTE_ACCOUNT`, and the wallet's in place of `WALLET`:
+A run given every option asks nothing: not the settings, not whether to save them, not whether to install the `solana` CLI, and not whether to start stage two. On a computer without the CLI, it stops, and its message gives the command that installs it. Otherwise stage one runs, the amount is checked against what's harvestable, and stage two starts. With a Ledger, your approval on its screen is then the one stop. With a keypair file, nothing stops the withdrawal. Put the vote account's address in place of `VOTE_ACCOUNT`, and the wallet's in place of `WALLET`:
 
 ```bash
 x1-validator-harvest-earnings harvest --network testnet --vote-account VOTE_ACCOUNT --recipient WALLET --authorized-withdrawer "usb://ledger?key=0" --fee-payer "usb://ledger?key=0" --amount 12.5
@@ -200,6 +202,7 @@ nvm exec 24 npm ci --omit=dev --ignore-scripts
 ## Security
 
 - The tool never holds a key. The `solana` CLI asks the Ledger, or reads the keypair file, to sign, and the tool only passes it the signer's place.
+- The install of the `solana` CLI runs the installer of Anza, the company that maintains the CLI: a program that the tool downloads over https from Anza's site, as `x1console`'s install does on a validator. Only your account can run it, and the tool deletes it once it's done.
 - With blind signing on, the Ledger can sign a transaction without showing what it holds. So check what stage two withdraws, which the tool prints before it asks, before you approve on the Ledger.
 - Your settings file holds addresses, which anyone can read on the network. It holds no key, unless the network you save is the url of an rpc that carries one, as a private rpc's url does. The tool writes it so that only your account can read it, and `git` ignores it. The command each run ends with holds the same values, so share it only as you would the file.
 
@@ -207,7 +210,7 @@ nvm exec 24 npm ci --omit=dev --ignore-scripts
 
 ## Test
 
-`npm test`, run from the project's folder on a development machine, runs the tool's tests with every other test in the project, and the gate, `npm run check`, runs them before every commit. The tests give the tool a stand-in for the rpc and for the `solana` CLI, so none of them reads the network or signs anything. The project's [Development](../README.md#development) section says how to set a development machine up.
+`npm test`, run from the project's folder on a development machine, runs the tool's tests with every other test in the project, and the gate, `npm run check`, runs them before every commit. The tests give the tool a stand-in for the rpc, for the `solana` CLI and for Anza's installer, so none of them reads the network, installs anything, or signs anything. The project's system test, `npm run test:system`, runs a real install of the CLI, in a container. The project's [Development](../README.md#development) section says how to set a development machine up.
 
 ---
 

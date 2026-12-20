@@ -11,6 +11,7 @@
  * - running a command there in a real terminal, and answering its
  *   prompts as they appear, the disclaimer's dialog among them
  * - reading the start script and ufw's rules there
+ * - checking a fact, and collecting a failure
  * - stopping the test when a set-up step fails
  * - finding what a run of the tool left behind
  *
@@ -207,6 +208,19 @@ export function answerInTerminal(name, command, answers, env = {}) {
       resolve({ code: code ?? 1, output });
     });
   });
+}
+
+/**
+ * Checks one fact about the container, collecting a failure.
+ * @param {string[]} failures  Collects what's wrong.
+ * @param {string} what  The fact, in words.
+ * @param {boolean} holds  Whether it holds.
+ */
+export function expect(failures, what, holds) {
+  console.log(`${holds === true ? "ok  " : "FAIL"}  ${what}`);
+  if (holds === false) {
+    failures.push(what);
+  }
 }
 
 /**

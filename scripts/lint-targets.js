@@ -16,6 +16,10 @@
  * checks each feature's list. A feature's entry points are the files
  * directly in its `src/` and its `util/` tools. The modules they load sit
  * in folders under `src/`.
+ *
+ * The root's own `util/` holds standalone tools that any feature can
+ * use, such as install-solana-cli. Its code is checked as a feature's
+ * is, and its tests and its code-fuzzing list are in the root's `test/`.
  */
 
 /**
@@ -28,6 +32,20 @@ export const FEATURES = [
 ];
 
 /**
+ * The root's folder of standalone tools that any feature can use, each
+ * a folder whose `index.js` is the entry point, beside the modules a
+ * feature may import.
+ */
+export const SHARED_TOOLS = "util";
+
+/**
+ * The folders whose test/code-fuzzing.json the gate's code-fuzzing stage
+ * reads: the project's root, for the shared tools, then each feature.
+ * @type {string[]}
+ */
+export const CODE_FUZZING_PLACES = [".", ...FEATURES];
+
+/**
  * Where the programs a person or a scheduler starts by their path live:
  * the files directly in each feature's `src/`, and its standalone tools,
  * each either one file directly in `util/` or a folder in `util/` whose
@@ -37,11 +55,14 @@ export const FEATURES = [
  * down.
  * @type {{folder: string, pattern: string}[]}
  */
-export const ENTRY_POINT_PLACES = FEATURES.flatMap((feature) => [
-  { folder: `${feature}/src`, pattern: "*.js" },
-  { folder: `${feature}/util`, pattern: "*.js" },
-  { folder: `${feature}/util`, pattern: "*/index.js" },
-]);
+export const ENTRY_POINT_PLACES = [
+  ...FEATURES.flatMap((feature) => [
+    { folder: `${feature}/src`, pattern: "*.js" },
+    { folder: `${feature}/util`, pattern: "*.js" },
+    { folder: `${feature}/util`, pattern: "*/index.js" },
+  ]),
+  { folder: SHARED_TOOLS, pattern: "*/index.js" },
+];
 
 /**
  * The entry points, as globs.
@@ -120,11 +141,12 @@ export const JS_TARGETS = [
     `${feature}/src/**/*.js`,
     `${feature}/util/**/*.js`,
   ]),
+  `${SHARED_TOOLS}/**/*.js`,
 ];
 
 /**
- * Code the security pass checks, as globs: what runs on the validator,
- * and the project's own scripts. Tests are left out.
+ * Code the security pass checks, as globs: what the features and the
+ * shared tools run, and the project's own scripts. Tests are left out.
  * @type {string[]}
  */
 export const SECURITY_TARGETS = [
@@ -133,6 +155,7 @@ export const SECURITY_TARGETS = [
     `${feature}/src/**/*.js`,
     `${feature}/util/**/*.js`,
   ]),
+  `${SHARED_TOOLS}/**/*.js`,
 ];
 
 /**
@@ -160,11 +183,14 @@ export const MARKDOWN_TARGETS = [
 ];
 
 /**
- * Code the coverage report measures, as globs: what runs on the
- * validator.
+ * Code the coverage report measures, as globs: what the features and
+ * the shared tools run.
  * @type {string[]}
  */
-export const COVERAGE_TARGETS = FEATURES.flatMap((feature) => [
-  `${feature}/src/**/*.js`,
-  `${feature}/util/**/*.js`,
-]);
+export const COVERAGE_TARGETS = [
+  ...FEATURES.flatMap((feature) => [
+    `${feature}/src/**/*.js`,
+    `${feature}/util/**/*.js`,
+  ]),
+  `${SHARED_TOOLS}/**/*.js`,
+];

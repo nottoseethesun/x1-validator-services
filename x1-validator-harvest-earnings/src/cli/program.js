@@ -111,9 +111,10 @@ Examples:
       Asks for each setting, offering your saved settings as the
       answers, and offers to save your answers. Then stage one prints
       what the vote account holds and can give, and asks how much to
-      harvest. Stage two starts once you answer yes. Last, it prints a
-      command that harvests the same again later, without the
-      questions.
+      harvest. On a computer without the solana CLI, stage one first
+      offers to install it. Stage two starts once you answer yes. Last,
+      it prints a command that harvests the same again later, without
+      the questions.
   x1-validator-harvest-earnings harvest --amount all
       The same, but harvests everything the vote account can give,
       without asking for the amount.
@@ -131,9 +132,9 @@ export const EXIT_CODES = [
   "  0  success: balance printed what the vote account can give, or",
   "     harvest withdrew the amount",
   "  1  a setting or the amount was refused, there was nothing to",
-  "     harvest, a read or the solana CLI failed, you answered no or",
-  "     pressed Ctrl-C at a question, or another error, and the output",
-  "     says which",
+  "     harvest, the solana CLI wasn't there, or its install, a read or",
+  "     the CLI failed, you answered no or pressed Ctrl-C at a question,",
+  "     or another error, and the output says which",
 ].join("\n");
 
 /**

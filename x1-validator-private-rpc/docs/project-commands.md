@@ -39,9 +39,9 @@ Before a run that can change the system, most commands show the tool's disclaime
 The tool, each of its commands, and the two standalone tools below take `--help`, or `-h`. Given `--help`, each one prints what it does, every option it takes, an example of each common use, and what each exit code means, then exits without doing anything else:
 
 ```bash
-nvm exec 24 node x1-validator-private-rpc/src/cli.js --help
-nvm exec 24 node x1-validator-private-rpc/src/cli.js apply --help
-nvm exec 24 node x1-validator-private-rpc/util/check-my-private-rpc/index.js --help
+nvm exec 24 -- node x1-validator-private-rpc/src/cli.js --help
+nvm exec 24 -- node x1-validator-private-rpc/src/cli.js apply --help
+nvm exec 24 -- node x1-validator-private-rpc/util/check-my-private-rpc/index.js --help
 ```
 
 The tool's own help also lists its commands. Its `--version`, or `-v`, prints the project's version.
